@@ -5,7 +5,7 @@
 //  Created by Wyclef Tavasi on 17/06/2025.
 //
 import UIKit
-
+//This is the view controller that manages all profile related details
 class ProfileViewController: UIViewController {
 
     @IBOutlet weak var profilePicture: UIImageView!
@@ -24,7 +24,7 @@ class ProfileViewController: UIViewController {
     }
 
     func setupProfile() {
-        usernameLabel.text = "Wyclef Tavasi"  // Static username
+        usernameLabel.text = "Wyclef Tavasi"
     }
 
     func updateAccountsCount() {

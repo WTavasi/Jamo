@@ -6,10 +6,8 @@
 //
 
 import UIKit
-//This is a custom UITableViewCell that displays individual account information in the Home Screen Table
 class AccountCell: UITableViewCell{
     
-    //Outlets connected to display name and current balance details
     @IBOutlet weak var nameLabel: UILabel!
     @IBOutlet weak var balanceLabel: UILabel!
     

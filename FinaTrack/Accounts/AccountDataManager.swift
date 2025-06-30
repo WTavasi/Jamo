@@ -7,13 +7,9 @@
 
 import Foundation
 
- //This file manages all account-related data and gives shared access to the account across the application.
- //It follows a singleton design pattern, whereby it restricts a class to only one instance and provides a global access point to said instance.
+
 class AccountDataManager {
-    //Shared singleton instance that allows global access to the account data
-    static let shared = AccountDataManager()
-    
-    //This prevents creation of additional instances
+    static let shared = AccountDataManager()    
     private init() {}
     
     //Array that holds all sample account data in the specified format

@@ -49,7 +49,7 @@
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
                                 <edgeInsets key="layoutMargins" top="8" left="8" bottom="8" right="8"/>
                                 <fontDescription key="fontDescription" type="system" pointSize="14"/>
-                                <textInputTraits key="textInputTraits"/>
+                                <textInputTraits key="textInputTraits" secureTextEntry="YES" textContentType="password"/>
                             </textField>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" text="Don't have an account?" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Db5-hS-FI4">
                                 <rect key="frame" x="16" y="573" width="198" height="21"/>
@@ -128,6 +128,7 @@
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" image="money_2" translatesAutoresizingMaskIntoConstraints="NO" id="uUh-Si-Dug">
                                 <rect key="frame" x="185" y="560" width="318" height="311"/>
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+                                <color key="tintColor" white="0.0" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
                             </imageView>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" text="Create your FinaTrack account!" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="419-ff-qtK">
                                 <rect key="frame" x="16" y="108" width="290" height="21"/>
@@ -327,7 +328,7 @@
                         <viewLayoutGuide key="safeArea" id="ndp-sh-GA0"/>
                     </view>
                     <navigationItem key="navigationItem" id="gm4-QF-Cod">
-                        <barButtonItem key="rightBarButtonItem" style="plain" systemItem="add" id="nGb-ae-MA1">
+                        <barButtonItem key="rightBarButtonItem" systemItem="add" id="nGb-ae-MA1">
                             <color key="tintColor" red="0.1715358068" green="0.33261293349999999" blue="0.17625934009999999" alpha="1" colorSpace="custom" customColorSpace="displayP3"/>
                         </barButtonItem>
                     </navigationItem>
@@ -350,7 +351,7 @@
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" image="money_10" translatesAutoresizingMaskIntoConstraints="NO" id="IGQ-NB-wFa">
-                                <rect key="frame" x="10" y="461" width="371" height="358"/>
+                                <rect key="frame" x="10" y="544" width="371" height="275"/>
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
                             </imageView>
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" image="money_4" translatesAutoresizingMaskIntoConstraints="NO" id="Uux-4Y-P6c">
@@ -595,7 +596,7 @@
                         <viewLayoutGuide key="safeArea" id="UDL-gE-380"/>
                     </view>
                     <navigationItem key="navigationItem" id="zzH-a0-p5c">
-                        <barButtonItem key="rightBarButtonItem" style="plain" systemItem="add" id="edI-GH-8Qg">
+                        <barButtonItem key="rightBarButtonItem" systemItem="add" id="edI-GH-8Qg">
                             <color key="tintColor" red="0.1715358068" green="0.33261293349999999" blue="0.17625934009999999" alpha="1" colorSpace="custom" customColorSpace="displayP3"/>
                         </barButtonItem>
                     </navigationItem>
@@ -622,7 +623,7 @@
                                 <nil key="textColor"/>
                                 <nil key="highlightedColor"/>
                             </label>
-                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" image="head.profile.arrow.forward.and.visionpro" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="UnC-CF-vFF">
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" image="person.crop.circle.fill" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="UnC-CF-vFF">
                                 <rect key="frame" x="16" y="143.66666666666669" width="49" height="49"/>
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
                                 <color key="tintColor" red="0.1715358068" green="0.33261293349999999" blue="0.17625934009999999" alpha="1" colorSpace="custom" customColorSpace="displayP3"/>
@@ -689,10 +690,6 @@
                                     <action selector="logOutTapped:" destination="Mg0-QH-6jq" eventType="touchUpInside" id="BF3-ML-huy"/>
                                 </connections>
                             </button>
-                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" fixedFrame="YES" image="goals_3" translatesAutoresizingMaskIntoConstraints="NO" id="zRp-Wv-ROU">
-                                <rect key="frame" x="-42" y="266" width="487" height="363"/>
-                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-                            </imageView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="7uU-P7-EJm"/>
                     </view>
@@ -774,14 +771,13 @@
     <resources>
         <image name="FinaTrackLogo" width="512" height="512"/>
         <image name="goal_1" width="512" height="512"/>
-        <image name="goals_3" width="512" height="512"/>
-        <image name="head.profile.arrow.forward.and.visionpro" catalog="system" width="106" height="128"/>
         <image name="house.fill" catalog="system" width="128" height="104"/>
         <image name="list.bullet.clipboard.fill" catalog="system" width="98" height="128"/>
         <image name="money_1" width="256" height="256"/>
         <image name="money_10" width="512" height="512"/>
         <image name="money_2" width="512" height="512"/>
         <image name="money_4" width="512" height="512"/>
+        <image name="person.crop.circle.fill" catalog="system" width="128" height="123"/>
         <image name="person.fill" catalog="system" width="128" height="120"/>
         <image name="triangle" width="512" height="512"/>
         <image name="xmark.octagon.fill" catalog="system" width="128" height="112"/>

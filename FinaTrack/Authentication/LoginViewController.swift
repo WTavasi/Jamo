@@ -8,7 +8,6 @@
 import UIKit
 
 class LoginViewController: UIViewController {
-    //Connecting the email and password textfields from the storyboard
     @IBOutlet weak var emailTextField: UITextField!
     @IBOutlet weak var passwordTextField: UITextField!
     
@@ -18,16 +17,14 @@ class LoginViewController: UIViewController {
     }
     
     @IBAction func loginTapped(_ sender: UIButton) {
-        //Here, the program gets the user input from the above textfields
         let email = emailTextField.text ?? ""
         let password = passwordTextField.text ?? ""
         
-        //Checking if fields are empty
         if email.isEmpty || password.isEmpty {
             showAlert("Please enter your details.")
             return
         }
-        if email == "test@example.com" && password == "password" {
+        if email == "wtwasike@gmail.com" && password == "PASSword!" {
             print("Login successful!")
             
             //This section ensures that once the user logs in, the system navigates to the home screen and sets it as a root view controller
@@ -43,7 +40,6 @@ class LoginViewController: UIViewController {
             showAlert("User details not found in records. Please sign up!")
         }
     }
-    
 
     @IBAction func goToSignUp(_ sender: UIButton) {
         performSegue(withIdentifier: "toSignUp", sender: self)

@@ -8,7 +8,6 @@
 import UIKit
 
 class SignUpViewController: UIViewController {
-    //In order to get the right data from the user, the birthday selector was incorporated in order to verify the user is above 18, aside from the ID verification method
     @IBOutlet weak var nameTextField: UITextField!
     @IBOutlet weak var emailTextField: UITextField!
     @IBOutlet weak var passwordTextField: UITextField!
@@ -31,7 +30,6 @@ class SignUpViewController: UIViewController {
         let idNumber = idNumberTextField.text ?? ""
         let birthday = birthdayPicker.date
         
-        //Checking if fields are empty.
         if name.isEmpty || email.isEmpty || password.isEmpty || confirmPassword.isEmpty || idNumber.isEmpty {
             showAlert("All fields are necessary for sign up. Please try again.")
             return
