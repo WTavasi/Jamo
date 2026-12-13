@@ -2,13 +2,13 @@ import SwiftUI
 
 /// The Jamo card: the signature net-worth card on Home (DESIGN.md §14.2).
 /// Solid colours, never Liquid Glass: glass is for controls, not content (§14.5).
-/// The total adds only accounts in the display currency until exchange rates arrive.
+/// Other currencies are converted where a rate exists, marked "≈" with the rates' source and age.
 struct BalanceCard: View {
     enum State: Equatable {
         case loading
         case empty
-        /// The total in the display currency; other currencies are named, not converted (ADR-0014).
-        case total(Money, excluded: [String])
+        /// The total in the display currency (ADR-0014).
+        case total(ConvertedTotal)
         case unavailable
     }
 
@@ -29,16 +29,16 @@ struct BalanceCard: View {
                     .font(.balance(.title))
                     .foregroundStyle(.white)
                 note("Add an account to see everything you own in one place.")
-            case let .total(total, excluded):
-                Text(total.formatted())
+            case let .total(total):
+                Text(total.formattedTotal)
                     .font(.balance(.title))
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
                     .privacySensitive()
                     .accessibilityIdentifier("net-worth-total")
-                if !excluded.isEmpty {
-                    note("Not included: \(excluded.formatted(.list(type: .and))). Exchange rates arrive in a later update.")
+                if let text = total.note() {
+                    note(Text(text))
                 }
             case .unavailable:
                 Text("Total unavailable")
@@ -73,7 +73,11 @@ struct BalanceCard: View {
     }
 
     private func note(_ text: LocalizedStringKey) -> some View {
-        Text(text)
+        note(Text(text))
+    }
+
+    private func note(_ text: Text) -> some View {
+        text
             .font(.footnote)
             .foregroundStyle(.white.opacity(0.85))
             .fixedSize(horizontal: false, vertical: true)
@@ -83,7 +87,9 @@ struct BalanceCard: View {
 #Preview {
     VStack {
         BalanceCard(state: .empty)
-        BalanceCard(state: .total(Money(minorUnits: 125_005_000, currency: "KES"), excluded: ["USD"]))
+        BalanceCard(state: .total(ConvertedTotal(
+            total: Money(minorUnits: 125_005_000, currency: "KES"), converted: [], excluded: ["USD"], rates: []
+        )))
     }
     .padding()
 }

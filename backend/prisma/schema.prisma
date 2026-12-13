@@ -359,3 +359,19 @@ model Goal {
   @@map("goals")
   @@schema("portfolio")
 }
+
+/// Phase 2: the latest rate per currency against USD (ADR-0014). Not personal data. Written
+/// only by the Phase 4 provider (locally, infra/scripts/dev-fx-rates.sh).
+model FxRate {
+  /// @purpose ISO 4217 code the rate is for @retention Replaced on each refresh
+  currency String   @id @db.Char(3)
+  /// @purpose Units of the currency per 1 USD, exact decimal; converts totals on the phone @retention Replaced on each refresh
+  perUsd   Decimal  @map("per_usd") @db.Decimal(28, 12)
+  /// @purpose Where the rate came from, shown next to converted totals @retention Replaced on each refresh
+  source   String
+  /// @purpose When the source published the rate; older than 24 hours is flagged @retention Replaced on each refresh
+  asOf     DateTime @map("as_of") @db.Timestamptz(3)
+
+  @@map("fx_rates")
+  @@schema("portfolio")
+}

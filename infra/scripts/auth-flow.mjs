@@ -225,6 +225,26 @@ expect(r.status === 404, "they cannot remove the first person's transaction");
 r = await call(device, 'POST', '/v1/transactions/remove', { id: lunchId }, { token });
 expect(r.status === 200 && r.body?.account?.balanceMinor === '2099', 'removing a transaction moves the balance back');
 
+console.log('Display currency and exchange rates (threat model phase-2-display-currency)');
+r = await call(device, 'GET', '/v1/fx', undefined, { token });
+expect(
+  r.status === 200 && r.body?.base === 'USD' && Array.isArray(r.body.rates) &&
+    r.body.rates.every((x) => /^[A-Z]{3}$/.test(x.currency) && x.currency !== 'USD' && /^\d{1,16}(\.\d{1,12})?$/.test(x.perUsd)),
+  'exchange rates are served against USD, as exact decimals',
+);
+r = await call(stranger, 'GET', '/v1/fx', undefined, { token });
+expect(r.status === 401, 'rates need the device key as well as the token');
+r = await call(device, 'POST', '/v1/me/display-currency', { displayCurrency: 'ABC' }, { token });
+expect(r.status === 400, 'an unknown currency code is refused');
+r = await call(device, 'POST', '/v1/me/display-currency', { displayCurrency: 'USD', userId: 'x' }, { token });
+expect(r.status === 400, 'a body naming a user is refused');
+r = await call(device, 'POST', '/v1/me/display-currency', { displayCurrency: 'USD' }, { token });
+expect(r.status === 200 && r.body?.displayCurrency === 'USD', 'the display currency changes');
+r = await call(otherDevice, 'GET', '/v1/me', undefined, { token: otherToken });
+expect(r.status === 200 && r.body?.displayCurrency !== 'USD', "the second person's currency is unchanged");
+r = await call(device, 'POST', '/v1/me/display-currency', { displayCurrency: 'KES' }, { token });
+expect(r.status === 200 && r.body?.displayCurrency === 'KES', 'and changes back');
+
 console.log('Goals (threat model phase-2-goals)');
 r = await call(device, 'POST', '/v1/goals', { name: 'School fees', targetMinor: '15000000', currency: 'KES', dueDate: '2027-01-05', linkedAccountId: accountId }, { token });
 const goalId = r.body?.id;

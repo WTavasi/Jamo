@@ -69,19 +69,22 @@ struct AccountsTests {
         Account(id: id, kind: .bank, name: id, balance: Money(minorUnits: minor, currency: currency), balanceAt: .now)
     }
 
-    @Test("Home adds only the display currency and names the others")
+    @Test("Without rates, Home adds only the display currency and names the others")
     func summary() {
-        #expect(AccountsSummary.make([], displayCurrency: "KES") == .empty)
+        #expect(AccountsSummary.make([], displayCurrency: "KES", rates: .none) == .empty)
         let mixed = [account("a", 1000, "KES"), account("b", -250, "KES"), account("c", 5, "USD"), account("d", 7, "EUR")]
-        let expected = AccountsSummary.total(Money(minorUnits: 750, currency: "KES"), excluded: ["EUR", "USD"])
-        #expect(AccountsSummary.make(mixed, displayCurrency: "KES") == expected)
-        #expect(AccountsSummary.make([account("c", 5, "USD")], displayCurrency: "KES") == .total(.zero("KES"), excluded: ["USD"]))
+        let expected = AccountsSummary.total(ConvertedTotal(
+            total: Money(minorUnits: 750, currency: "KES"), converted: [], excluded: ["EUR", "USD"], rates: []
+        ))
+        #expect(AccountsSummary.make(mixed, displayCurrency: "KES", rates: .none) == expected)
+        let onlyDollars = AccountsSummary.make([account("c", 5, "USD")], displayCurrency: "KES", rates: .none)
+        #expect(onlyDollars == .total(ConvertedTotal(total: .zero("KES"), converted: [], excluded: ["USD"], rates: [])))
     }
 
     @Test("A total too large to add up is unavailable, not wrong", .tags(.failClosed))
     func overflowTotal() {
         let huge = [account("a", .max, "KES"), account("b", 1, "KES")]
-        #expect(AccountsSummary.make(huge, displayCurrency: "KES") == .unavailable)
+        #expect(AccountsSummary.make(huge, displayCurrency: "KES", rates: .none) == .unavailable)
     }
 
     @Test("Names give two-letter tiles")

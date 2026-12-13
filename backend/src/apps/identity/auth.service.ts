@@ -718,6 +718,13 @@ export class AuthService {
     };
   }
 
+  /** Phase 2: an active user changes their own display currency (no step-up, DESIGN.md §6.2). */
+  async setDisplayCurrency(userId: string, displayCurrency: string): Promise<Profile> {
+    const { count } = await this.db.user.updateMany({ where: { id: userId, status: 'active' }, data: { displayCurrency } });
+    if (count !== 1) throw new AppError('unauthenticated', 'user_not_active');
+    return this.profile(userId);
+  }
+
   // ------------------------------------------------------------------ helpers
 
   /**

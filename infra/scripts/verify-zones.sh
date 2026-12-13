@@ -226,6 +226,12 @@ r=$(psql_super "select has_table_privilege('identity_svc','portfolio.transaction
 [ "$r" = f ] && ok "identity cannot read portfolio transactions" || bad "identity on portfolio.transactions (got $r)"
 r=$(psql_super "select has_table_privilege('portfolio_svc','portfolio.transactions','SELECT,INSERT,UPDATE,DELETE')")
 [ "$r" = t ] && ok "portfolio can use its transactions table" || bad "portfolio on portfolio.transactions (got $r)"
+r=$(psql_super "select has_table_privilege('identity_svc','portfolio.fx_rates','SELECT')")
+[ "$r" = f ] && ok "identity cannot read portfolio exchange rates" || bad "identity on portfolio.fx_rates (got $r)"
+r=$(psql_super "select has_table_privilege('integrations_svc','portfolio.fx_rates','INSERT')")
+[ "$r" = f ] && ok "integrations cannot write exchange rates yet (no provider in Phase 2)" || bad "integrations on portfolio.fx_rates (got $r)"
+r=$(docker compose exec -T postgres psql -U postgres -d jamo -tAc "begin; insert into portfolio.fx_rates values ('KES', -1, 'fixture', now()); rollback;" 2>&1 || true)
+echo "$r" | grep -q "violates check constraint" && ok "the database refuses a negative exchange rate" || bad "negative rate accepted ($r)"
 r=$(psql_super "select has_table_privilege('identity_svc','portfolio.goals','SELECT')")
 [ "$r" = f ] && ok "identity cannot read portfolio goals" || bad "identity on portfolio.goals (got $r)"
 r=$(http_status portfolio http://172.31.6.14:3000/internal/events)

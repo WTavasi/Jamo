@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CURRENCY } from './accounts';
 
 // DESIGN.md §5.1: what sign-up and sign-in accept. The gateway validates requests against
 // these before forwarding; identity validates them again (defence in depth). Unknown fields
@@ -29,7 +30,7 @@ export const signupStart = z.strictObject({
   preferredName,
   country: z.string().regex(/^[A-Z]{2}$/),
   locale: z.string().regex(/^[a-z]{2,3}(-[A-Z]{2})?$/),
-  displayCurrency: z.string().regex(/^[A-Z]{3}$/),
+  displayCurrency: CURRENCY,
 });
 export const signupVerifyEmail = z.strictObject({ signupId, code: sixDigits });
 export const signupPassword = z.strictObject({ signupId, password });
@@ -77,6 +78,9 @@ export interface SignupCompleted extends SignedIn {
   /** Shown once; only keyed hashes are stored. */
   readonly recoveryCodes: readonly string[];
 }
+// Phase 2: the display currency can be changed at any time (DESIGN.md §6.2, no step-up).
+export const setDisplayCurrency = z.strictObject({ displayCurrency: CURRENCY });
+
 export interface Profile {
   readonly preferredName: string;
   readonly country: string;

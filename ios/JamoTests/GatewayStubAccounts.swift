@@ -17,6 +17,8 @@ extension GatewayStub {
             transactionsRoute(path)
         } else if path.hasPrefix("/v1/goals") {
             goalsRoute(path)
+        } else if path == "/v1/fx" || path == "/v1/me/display-currency" {
+            currencyRoute(path)
         } else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         }
@@ -97,6 +99,28 @@ extension GatewayStub {
             respond(200, Data(Self.feesJSON.replacingOccurrences(of: #""a1""#, with: "null").utf8))
         case ("POST", "/v1/goals/remove"):
             respond(204, Data())
+        default:
+            respond(400, Data(#"{"error":{"code":"validation_failed"}}"#.utf8))
+        }
+    }
+}
+
+/// GatewayStub routes for exchange rates and the display currency.
+extension GatewayStub {
+    static let ratesJSON = #"{"base":"USD","rates":["#
+        + #"{"currency":"EUR","perUsd":"0.95","source":"fixture","asOf":"2026-12-13T06:00:00.000Z"},"#
+        + #"{"currency":"KES","perUsd":"129.25","source":"fixture","asOf":"2026-12-13T06:00:00.000Z"}]}"#
+
+    func currencyRoute(_ path: String) {
+        guard request.value(forHTTPHeaderField: "authorization") == "Bearer \(Self.freshToken)" else {
+            return respond(401, Data(#"{"error":{"code":"unauthenticated"}}"#.utf8))
+        }
+        let body = String(bytes: Self.body(of: request), encoding: .utf8) ?? ""
+        switch (request.httpMethod ?? "", path) {
+        case ("GET", "/v1/fx"):
+            respond(200, Data(Self.ratesJSON.utf8))
+        case ("POST", "/v1/me/display-currency") where body == #"{"displayCurrency":"USD"}"#:
+            respond(200, Data(#"{"preferredName":"Wanjiru","country":"KE","locale":"en-KE","displayCurrency":"USD"}"#.utf8))
         default:
             respond(400, Data(#"{"error":{"code":"validation_failed"}}"#.utf8))
         }

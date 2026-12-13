@@ -1,6 +1,7 @@
 import XCTest
 
-// ADR-0030: Phase 2 flows against the running stack (manual accounts, transactions, goals).
+// ADR-0030: Phase 2 flows against the running stack (manual accounts, transactions, goals,
+// display currency). The currency test needs rates: run infra/scripts/dev-fx-rates.sh first.
 // Same setup and helpers as LiveStackUITests; kept apart so each file stays readable.
 extension LiveStackUITests {
     /// Phase 2: a manual account is added, shows in the Accounts tab and in the Home total,
@@ -154,5 +155,56 @@ extension LiveStackUITests {
         remove.tap()
         app.sheets.buttons["Remove goal"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["No goals yet"].waitForExistence(timeout: 10), "The goal is gone")
+    }
+
+    /// Phase 2: changing the display currency converts the Home total with a dated rate ("≈"),
+    /// using the local fixture rates (KES 129.25 per USD).
+    @MainActor
+    func testDisplayCurrencyConvertsTheTotal() async throws {
+        let app = SignedOut.launch()
+        _ = try await signUp(app)
+        try await chooseDisplayCurrency("USD", in: app)
+
+        app.tabBars.buttons["Accounts"].tap()
+        let add = app.buttons["accounts-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["account-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        type("Wallet", into: name)
+        type("10", into: app.textFields["account-balance"])
+        app.buttons["account-save"].tap()
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Wallet").firstMatch.waitForExistence(timeout: 10))
+
+        app.tabBars.buttons["Home"].tap()
+        try await chooseDisplayCurrency("KES", in: app)
+        let total = app.staticTexts.matching(identifier: "net-worth-total").firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        // Fails the test if Home does not show about Ksh 1,292.50 ($10.00 at 129.25) in time.
+        let converted = NSPredicate(format: "label CONTAINS '≈' AND label CONTAINS '1,292.50'")
+        await fulfillment(of: [XCTNSPredicateExpectation(predicate: converted, object: total)], timeout: 10)
+        let source = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'test rates'")).firstMatch
+        XCTAssertTrue(source.exists, "The rate's source is shown")
+        keep(app, "Home converted to KES")
+    }
+
+    /// From Home: Profile → Display currency → the code, back on Profile once saved, then Done.
+    @MainActor
+    private func chooseDisplayCurrency(_ code: String, in app: XCUIApplication) async throws {
+        app.tabBars.buttons["Home"].tap()
+        let profile = app.buttons["Profile and Security Centre"]
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        profile.tap()
+        let row = app.buttons["profile-display-currency"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        let choice = app.buttons["currency-\(code)"]
+        for _ in 0..<15 where !(choice.exists && choice.isHittable) { app.swipeUp() }
+        XCTAssertTrue(choice.isHittable, "\(code) is in the list")
+        choice.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Back on Profile once saved")
+        let saved = NSPredicate(format: "label CONTAINS %@", code)
+        await fulfillment(of: [XCTNSPredicateExpectation(predicate: saved, object: row)], timeout: 10)
+        app.buttons["Done"].tap()
     }
 }

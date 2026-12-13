@@ -184,4 +184,15 @@ export class AuthController {
     if (!session) throw new AppError('unauthenticated', 'no_session');
     return this.identity.call('GET', '/internal/me', 'profile.read', { userId: session.userId });
   }
+
+  /** Phase 2: the display currency, changeable at any time (threat model phase-2-display-currency). */
+  @Post('me/display-currency')
+  @HttpCode(200)
+  @DeviceSigned('session', DeviceSignatureGuard)
+  async setDisplayCurrency(@Req() req: Request, @Body() body: unknown): Promise<contract.Profile> {
+    const session = verified(req).session;
+    if (!session) throw new AppError('unauthenticated', 'no_session');
+    const input = parse(contract.setDisplayCurrency, body);
+    return this.identity.call('POST', '/internal/me/display-currency', 'profile.display-currency', { userId: session.userId, body: input });
+  }
 }
