@@ -25,7 +25,7 @@ struct TransactionsTests {
             spend(-2500), spend(-1000, "KES", .transport), spend(-500), spend(10_000, "KES", .income),
             spend(-7000, "KES", .transfer), spend(-300, "USD"), spend(-9999, daysIn: -2)
         ]
-        let summary = try #require(SpendingSummary.make(items, since: monthStart, displayCurrency: "KES"))
+        let summary = try #require(SpendingSummary.make(items, since: monthStart, displayCurrency: "KES", rates: .none))
         #expect(summary.total == Money(minorUnits: 4000, currency: "KES"))
         #expect(summary.byCategory.map(\.category) == [.food, .transport])
         #expect(summary.byCategory.first?.amount.minorUnits == 3000)
@@ -36,7 +36,7 @@ struct TransactionsTests {
     func spendingOverflow() {
         // Ten of the largest amounts pass Int64.max.
         let items = (0..<10).map { _ in spend(-999_999_999_999_999_999) }
-        #expect(SpendingSummary.make(items, since: monthStart, displayCurrency: "KES") == nil)
+        #expect(SpendingSummary.make(items, since: monthStart, displayCurrency: "KES", rates: .none) == nil)
     }
 
     @Test("A transaction the server sends must be exact and known", .tags(.failClosed))

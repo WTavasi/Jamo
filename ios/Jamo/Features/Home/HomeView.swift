@@ -34,7 +34,9 @@ struct HomeView: View {
                             } else {
                                 VStack(spacing: 0) {
                                     ForEach(session.accounts.accounts) { account in
-                                        AccountRow(account: account)
+                                        AccountRow(
+                                            account: account, displayCurrency: session.profile?.displayCurrency, rates: session.rates.rates
+                                        )
                                             .padding(.horizontal, Spacing.m)
                                             .padding(.vertical, Spacing.xs)
                                         if account.id != session.accounts.accounts.last?.id {
@@ -72,11 +74,13 @@ struct HomeView: View {
                 await session.accounts.loadIfNeeded()
                 await session.transactions.loadIfNeeded()
                 await session.goals.loadIfNeeded()
+                await session.rates.loadIfNeeded()
             }
             .refreshable {
                 await session.accounts.reload()
                 await session.transactions.reload()
                 await session.goals.reload()
+                await session.rates.reload()
             }
         }
     }
@@ -101,12 +105,14 @@ struct HomeView: View {
     @ViewBuilder private var spentTile: some View {
         let store = session.transactions
         if store.state == .loaded, let currency = session.profile?.displayCurrency,
-           let summary = SpendingSummary.make(store.transactions, since: store.monthStart, displayCurrency: currency),
+           let summary = SpendingSummary.make(
+               store.transactions, since: store.monthStart, displayCurrency: currency, rates: session.rates.rates
+           ),
            summary.total.minorUnits > 0 || !summary.excluded.isEmpty {
             InfoTile(
                 title: "Spent this month",
                 systemImage: "cart",
-                amount: summary.total.formatted(),
+                amount: summary.basis.formattedTotal,
                 footnote: summary.byCategory.first.map { Text("Most on \(Text($0.category.title))") }
             )
             .accessibilityIdentifier("home-spent")
@@ -119,9 +125,9 @@ struct HomeView: View {
         let store = session.accounts
         guard let currency = session.profile?.displayCurrency else { return .loading }
         if store.accounts.isEmpty, store.state == .idle || store.state == .loading { return .loading }
-        switch AccountsSummary.make(store.accounts, displayCurrency: currency) {
+        switch AccountsSummary.make(store.accounts, displayCurrency: currency, rates: session.rates.rates) {
         case .empty: return .empty
-        case let .total(total, excluded): return .total(total, excluded: excluded)
+        case let .total(total): return .total(total)
         case .unavailable: return .unavailable
         }
     }

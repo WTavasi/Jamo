@@ -34,6 +34,7 @@ struct ActivityView: View {
                 .task {
                     await session.accounts.loadIfNeeded()
                     await store.loadIfNeeded()
+                    await session.rates.loadIfNeeded()
                 }
         }
     }
@@ -109,7 +110,7 @@ struct ActivityView: View {
     }
 
     private var summary: SpendingSummary? {
-        SpendingSummary.make(store.transactions, since: store.monthStart, displayCurrency: displayCurrency)
+        SpendingSummary.make(store.transactions, since: store.monthStart, displayCurrency: displayCurrency, rates: session.rates.rates)
     }
 
     private var filtered: [Transaction] {
@@ -192,7 +193,7 @@ struct SpendingChart: View {
             Text("Spent this month")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
-            Text(summary.total.formatted())
+            Text(summary.basis.formattedTotal)
                 .font(.title2.weight(.semibold).monospacedDigit())
                 .privacySensitive()
             if !summary.byCategory.isEmpty {
@@ -208,9 +209,8 @@ struct SpendingChart: View {
                 .accessibilityLabel("Spending by category")
                 .privacySensitive()
             }
-            if !summary.excluded.isEmpty {
-                Text("Not included: \(summary.excluded.formatted(.list(type: .and))).")
-                    .font(.footnote).foregroundStyle(.secondary)
+            if let note = summary.basis.note() {
+                Text(note).font(.footnote).foregroundStyle(.secondary)
             }
             if !complete {
                 Text("Only your most recent transactions are counted.")

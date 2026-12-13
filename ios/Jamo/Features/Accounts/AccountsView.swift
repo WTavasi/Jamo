@@ -26,7 +26,10 @@ struct AccountsView: View {
                 .sheet(item: $editing) { account in
                     AccountForm(store: store, mode: .edit(account))
                 }
-                .task { await store.loadIfNeeded() }
+                .task {
+                    await store.loadIfNeeded()
+                    await session.rates.loadIfNeeded()
+                }
         }
     }
 
@@ -65,7 +68,9 @@ struct AccountsView: View {
                     if !group.isEmpty {
                         Section {
                             ForEach(group) { account in
-                                Button { editing = account } label: { AccountRow(account: account) }
+                                Button { editing = account } label: {
+                                    AccountRow(account: account, displayCurrency: displayCurrency, rates: session.rates.rates)
+                                }
                                     .buttonStyle(.plain)
                                     .accessibilityHint("Edit or remove")
                             }
@@ -83,6 +88,9 @@ struct AccountsView: View {
 /// One account: initials tile, name, when the balance was set, and the balance.
 struct AccountRow: View {
     let account: Account
+    /// For an account in another currency, its balance converted, with the rate (ADR-0014).
+    var displayCurrency: String?
+    var rates = ExchangeRates.none
 
     var body: some View {
         HStack(spacing: Spacing.s) {
@@ -96,11 +104,20 @@ struct AccountRow: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: Spacing.s)
-            Text(account.balance.formatted())
-                .font(.body.monospacedDigit())
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.trailing)
-                .privacySensitive()
+            VStack(alignment: .trailing, spacing: Spacing.xxs) {
+                Text(account.balance.formatted())
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(.primary)
+                if let displayCurrency, let converted = account.balance.converted(to: displayCurrency, rates: rates),
+                   converted.currency != account.balance.currency,
+                   let rate = ConvertedTotal.rateText(from: account.balance.currency, to: displayCurrency, rates: rates) {
+                    Text("≈ \(converted.formatted()) · \(rate)")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.trailing)
+            .privacySensitive()
         }
         .padding(.vertical, Spacing.xxs)
         .contentShape(Rectangle())

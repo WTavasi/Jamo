@@ -186,4 +186,11 @@ export class AuthController {
   me(@Req() req: Request): Promise<contract.Profile> {
     return this.auth.profile(userId(req));
   }
+
+  @Post('me/display-currency')
+  @HttpCode(200)
+  @ServiceCall('gateway', 'profile.display-currency')
+  setDisplayCurrency(@Req() req: Request, @Body() body: unknown): Promise<contract.Profile> {
+    return this.auth.setDisplayCurrency(userId(req), parse(contract.setDisplayCurrency, body).displayCurrency);
+  }
 }

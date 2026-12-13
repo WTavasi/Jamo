@@ -1,31 +1,27 @@
 import Foundation
 
-/// The Home total (ADR-0014, no exchange rates yet): accounts in the display currency are added
-/// up exactly; accounts in other currencies are left out and named, never converted or guessed.
+/// The Home total (ADR-0014): balances are added up exactly per currency, then each sum is
+/// converted once into the display currency. A currency without a rate is left out and named,
+/// never guessed.
 nonisolated enum AccountsSummary: Equatable {
     /// No accounts at all.
     case empty
-    /// The sum in the display currency, and the other currencies held, alphabetically.
-    case total(Money, excluded: [String])
-    /// The sum does not fit in 64 bits; shown as unavailable rather than wrong (fail closed).
+    case total(ConvertedTotal)
+    /// A sum does not fit in 64 bits; shown as unavailable rather than wrong (fail closed).
     case unavailable
 
-    static func make(_ accounts: [Account], displayCurrency: String) -> AccountsSummary {
+    static func make(_ accounts: [Account], displayCurrency: String, rates: ExchangeRates) -> AccountsSummary {
         guard !accounts.isEmpty else { return .empty }
-        var total = Money.zero(displayCurrency)
-        var excluded = Set<String>()
-        for account in accounts {
-            guard account.balance.currency == displayCurrency else {
-                excluded.insert(account.balance.currency)
-                continue
+        var sums: [String: Money] = [:]
+        do {
+            for account in accounts {
+                let currency = account.balance.currency
+                sums[currency] = try (sums[currency] ?? .zero(currency)).adding(account.balance)
             }
-            do {
-                total = try total.adding(account.balance)
-            } catch {
-                return .unavailable
-            }
+            return .total(try ConvertedTotal.make(sums, into: displayCurrency, rates: rates))
+        } catch {
+            return .unavailable
         }
-        return .total(total, excluded: excluded.sorted())
     }
 }
 

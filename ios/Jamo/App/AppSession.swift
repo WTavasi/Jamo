@@ -42,6 +42,7 @@ final class AppSession {
     let accounts = AccountsStore()
     let transactions = TransactionsStore()
     let goals = GoalsStore()
+    let rates = RatesStore()
     private let keychain: Keychain
     private let defaults: UserDefaults
     private var backgroundedAt: Date?
@@ -62,6 +63,7 @@ final class AppSession {
         accounts.session = self
         transactions.session = self
         goals.session = self
+        rates.session = self
     }
 
     static func live() -> AppSession {
@@ -169,6 +171,7 @@ final class AppSession {
         accounts.clear()
         transactions.clear()
         goals.clear()
+        rates.clear()
         phase = .locked
     }
 
@@ -182,6 +185,16 @@ final class AppSession {
             wipe(reason: .sessionEnded)
         } catch {
             // Offline or unavailable: keep the session; screens show what they have.
+        }
+    }
+
+    /// Changes the display currency (no step-up, DESIGN.md §6.2). Returns a message, or nil.
+    func setDisplayCurrency(_ code: String) async -> String? {
+        do {
+            profile = try await withSession { api, token throws(GatewayError) in try await api.setDisplayCurrency(token: token, code) }
+            return nil
+        } catch {
+            return AuthMessages.text(for: error, in: .general)
         }
     }
 
@@ -205,6 +218,7 @@ final class AppSession {
         accounts.clear()
         transactions.clear()
         goals.clear()
+        rates.clear()
         signedOutReason = reason
         phase = .signedOut
     }

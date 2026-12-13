@@ -6,18 +6,29 @@ struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
     let session: AppSession
     @State private var confirmingSignOut = false
+    /// Profile's own navigation, so a screen can return here when its work is done.
+    @State private var path: [Route] = []
+
+    enum Route: Hashable { case displayCurrency }
     @AppStorage(AppearancePreference.storageKey) private var appearance = AppearancePreference.system
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if let profile = session.profile {
                     Section {
                         LabeledContent("Name", value: profile.preferredName)
                         LabeledContent("Country", value: SignUpFlow.displayName(country: profile.country))
-                        LabeledContent("Display currency", value: profile.displayCurrency)
                     }
                     .privacySensitive()
+                    Section {
+                        NavigationLink(value: Route.displayCurrency) {
+                            LabeledContent("Display currency", value: profile.displayCurrency)
+                        }
+                        .accessibilityIdentifier("profile-display-currency")
+                    } footer: {
+                        Text("Totals are shown in this currency. Accounts keep their own.")
+                    }
                 }
                 Section {
                     NavigationLink {
@@ -59,6 +70,11 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle(Text("Profile"))
+            .navigationDestination(for: Route.self) { route in
+                switch route {
+                case .displayCurrency: DisplayCurrencyPicker(session: session) { path.removeAll() }
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

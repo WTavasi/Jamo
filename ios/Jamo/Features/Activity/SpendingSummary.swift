@@ -1,14 +1,17 @@
 import Foundation
 
 /// Home's "Spent" and Activity's chart: money out this month in the display currency, by
-/// category. Transfers between the user's own accounts are not spending. Other currencies are
-/// left out and named (ADR-0014, no rates yet). Exact integer sums; an overflow is unavailable.
+/// category. Transfers between the user's own accounts are not spending. Exact sums per
+/// currency, each converted once (ADR-0014); a currency without a rate is left out and named.
+/// An overflow is unavailable.
 nonisolated struct SpendingSummary: Equatable {
     /// Positive amount spent, in the display currency.
     let total: Money
     /// Largest first; only categories with spending.
     let byCategory: [CategorySpend]
-    let excluded: [String]
+    /// How the total was reached: converted currencies, left-out currencies, rates used.
+    let basis: ConvertedTotal
+    var excluded: [String] { basis.excluded }
 
     struct CategorySpend: Equatable, Identifiable {
         let category: TransactionCategory
@@ -16,25 +19,34 @@ nonisolated struct SpendingSummary: Equatable {
         var id: TransactionCategory { category }
     }
 
-    static func make(_ transactions: [Transaction], since start: Date, displayCurrency: String) -> SpendingSummary? {
-        var totals: [TransactionCategory: Money] = [:]
-        var total = Money.zero(displayCurrency)
-        var excluded = Set<String>()
+    static func make(
+        _ transactions: [Transaction], since start: Date, displayCurrency: String, rates: ExchangeRates
+    ) -> SpendingSummary? {
+        var sums: [String: Money] = [:]
+        var byCurrency: [TransactionCategory: [String: Money]] = [:]
         for transaction in transactions where transaction.postedAt >= start && transaction.amount.minorUnits < 0 {
             guard transaction.category != .transfer else { continue }
-            guard transaction.amount.currency == displayCurrency else {
-                excluded.insert(transaction.amount.currency)
-                continue
-            }
             // Negating Int64.min overflows; Money's own check covers the sums.
             guard transaction.amount.minorUnits != .min else { return nil }
-            let spent = Money(minorUnits: -transaction.amount.minorUnits, currency: displayCurrency)
+            let currency = transaction.amount.currency
+            let spent = Money(minorUnits: -transaction.amount.minorUnits, currency: currency)
             do {
-                total = try total.adding(spent)
-                totals[transaction.category] = try (totals[transaction.category] ?? .zero(displayCurrency)).adding(spent)
+                sums[currency] = try (sums[currency] ?? .zero(currency)).adding(spent)
+                byCurrency[transaction.category, default: [:]][currency] =
+                    try (byCurrency[transaction.category]?[currency] ?? .zero(currency)).adding(spent)
             } catch {
                 return nil
             }
+        }
+        guard let basis = try? ConvertedTotal.make(sums, into: displayCurrency, rates: rates) else { return nil }
+        var totals: [TransactionCategory: Money] = [:]
+        for (category, amounts) in byCurrency {
+            // Only the currencies the total included, so the chart and the total agree.
+            let included = amounts.filter { !basis.excluded.contains($0.key) }
+            guard !included.isEmpty else { continue }
+            guard let converted = try? ConvertedTotal.make(included, into: displayCurrency, rates: rates),
+                  converted.excluded.isEmpty else { return nil }
+            totals[category] = converted.total
         }
         let byCategory = totals
             .map { CategorySpend(category: $0.key, amount: $0.value) }
@@ -43,7 +55,7 @@ nonisolated struct SpendingSummary: Equatable {
                     ? lhs.amount.minorUnits > rhs.amount.minorUnits
                     : lhs.category.rawValue < rhs.category.rawValue
             }
-        return SpendingSummary(total: total, byCategory: byCategory, excluded: excluded.sorted())
+        return SpendingSummary(total: basis.total, byCategory: byCategory, basis: basis)
     }
 }
 
