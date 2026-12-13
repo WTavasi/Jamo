@@ -38,6 +38,8 @@ final class AppSession {
     private(set) var faceIDEnabled: Bool
 
     let api: AuthAPI?
+    /// ADR-0031: financial data, in memory only; cleared on lock and sign-out.
+    let accounts = AccountsStore()
     private let keychain: Keychain
     private let defaults: UserDefaults
     private var backgroundedAt: Date?
@@ -55,6 +57,7 @@ final class AppSession {
         } else {
             phase = CryptoLayer.hasPin(keychain: keychain) ? .locked : .needsPin
         }
+        accounts.session = self
     }
 
     static func live() -> AppSession {
@@ -152,8 +155,15 @@ final class AppSession {
     func didBecomeActive(at date: Date = .now) {
         defer { backgroundedAt = nil }
         if phase == .unlocked, AppLockPolicy.requiresUnlock(backgroundedAt: backgroundedAt, now: date) {
-            phase = .locked
+            lock()
         }
+    }
+
+    /// Back to the lock screen; financial data is forgotten until the next unlock (ADR-0031).
+    func lock() {
+        guard phase == .unlocked else { return }
+        accounts.clear()
+        phase = .locked
     }
 
     // MARK: Profile and signing out
@@ -186,6 +196,7 @@ final class AppSession {
         defaults.removeObject(forKey: Self.faceIDKey)
         faceIDEnabled = false
         profile = nil
+        accounts.clear()
         signedOutReason = reason
         phase = .signedOut
     }

@@ -13,7 +13,7 @@ if (!fs.existsSync('/run/vault/role_id')) {
   console.log('no-credentials');
   process.exit(0);
 }
-if (!/^(GET|POST)$/.test(method ?? '') || !/^[a-z0-9_/-]+$/.test(path ?? '') || !address) {
+if (!/^(GET|POST|DELETE)$/.test(method ?? '') || !/^[a-z0-9_/-]+$/.test(path ?? '') || !address) {
   console.log('bad-probe-arguments');
   process.exit(0);
 }

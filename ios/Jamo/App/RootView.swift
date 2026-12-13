@@ -65,7 +65,7 @@ struct MainTabsView: View {
                 Label(AppTab.home.title, systemImage: AppTab.home.systemImage)
             }
             Tab(value: AppTab.accounts) {
-                AccountsView()
+                AccountsView(session: session)
             } label: {
                 Label(AppTab.accounts.title, systemImage: AppTab.accounts.systemImage)
             }

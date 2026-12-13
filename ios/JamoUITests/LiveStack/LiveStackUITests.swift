@@ -76,6 +76,63 @@ final class LiveStackUITests: XCTestCase {
         XCTAssertTrue(newCodes.waitForExistence(timeout: 5))
     }
 
+    /// Phase 2: a manual account is added, shows in the Accounts tab and in the Home total,
+    /// can be changed, and is removed. The currency is the account's display currency.
+    @MainActor
+    func testManualAccountShowsOnHomeAndCanBeRemoved() async throws {
+        let app = SignedOut.launch()
+        _ = try await signUp(app)
+
+        app.tabBars.buttons["Accounts"].tap()
+        let add = app.buttons["accounts-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["account-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        type("M-Pesa", into: name)
+        let save = app.buttons["account-save"]
+        XCTAssertFalse(save.isEnabled, "No balance yet")
+        type("1250.50", into: app.textFields["account-balance"])
+        XCTAssertTrue(save.isEnabled)
+        keep(app, "Add account")
+        save.tap()
+
+        let row = app.buttons.containing(.staticText, identifier: "M-Pesa").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The account is listed")
+        keep(app, "Accounts")
+
+        app.tabBars.buttons["Home"].tap()
+        let total = app.staticTexts.matching(identifier: "net-worth-total").firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        XCTAssertTrue(total.label.contains("1,250.50"), "Home total is the balance (\(total.label))")
+        keep(app, "Home with an account")
+
+        app.tabBars.buttons["Accounts"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let balance = app.textFields["account-balance"]
+        XCTAssertTrue(balance.waitForExistence(timeout: 5))
+        // Put the cursor after the last character, then delete the old balance.
+        balance.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        let old = (balance.value as? String) ?? ""
+        balance.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + "99")
+        app.buttons["account-save"].tap()
+
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        XCTAssertTrue(total.label.contains("99.00"), "Home total follows the new balance (\(total.label))")
+
+        app.tabBars.buttons["Accounts"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let remove = app.buttons["account-remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        keep(app, "Edit account")
+        remove.tap()
+        app.sheets.buttons["Remove account"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No accounts yet"].waitForExistence(timeout: 10), "The account is gone")
+    }
+
     // MARK: Flows
 
     /// Welcome → details → email code → password → authenticator → recovery codes → PIN → Home.
@@ -156,6 +213,14 @@ final class LiveStackUITests: XCTestCase {
             if (element.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }
         }
         element.typeText(text)
+    }
+
+    @MainActor
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     /// Taps the switch itself, at the trailing end of the row.

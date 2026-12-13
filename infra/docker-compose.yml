@@ -48,6 +48,7 @@ services:
       DATA_STORE_REGIONS: redis=local
       EDGE_REDIS_HOST: 172.31.7.20
       IDENTITY_URL: http://172.31.2.11:3000
+      PORTFOLIO_URL: http://172.31.2.12:3000
     ports:
       - "127.0.0.1:8080:3000"
     networks:
@@ -118,15 +119,22 @@ services:
       SERVICE_NAME: portfolio
       HOST: 172.31.2.12
       DATA_STORE_REGIONS: postgres=local,redis=local,vault=local
+      DATABASE_HOST: 172.31.3.20
+      VAULT_ADDR: http://172.31.3.22:8200
     networks:
       core: { ipv4_address: 172.31.2.12 }
       data: { ipv4_address: 172.31.3.12 }
       audit: { ipv4_address: 172.31.6.12 }
-    secrets: [portfolio_db_password, redis_portfolio_password]
+    # ADR-0026: its own service-token key, and the public key of its only caller (gateway).
+    secrets: [portfolio_db_password, redis_portfolio_password, svc_portfolio_key, svc_gateway_pub]
+    volumes:
+      # ADR-0024: this service's own Vault AppRole credentials (unwrap owner keys only).
+      - { type: volume, source: vault-creds, target: /run/vault, read_only: true, volume: { subpath: portfolio } }
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
-      vault: { condition: service_healthy }
+      vault-init: { condition: service_completed_successfully }
+      migrate: { condition: service_completed_successfully }
 
   # ---------------------------------------------------------------- Z2b Integration
   integrations:
@@ -397,4 +405,5 @@ secrets:
   svc_gateway_pub: { file: ./.secrets/svc_gateway_pub }
   svc_identity_key: { file: ./.secrets/svc_identity_key }
   svc_identity_pub: { file: ./.secrets/svc_identity_pub }
+  svc_portfolio_key: { file: ./.secrets/svc_portfolio_key }
   svc_audit_sink_key: { file: ./.secrets/svc_audit_sink_key }

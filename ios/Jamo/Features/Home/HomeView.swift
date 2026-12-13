@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Home answers "How much do I have, what changed, and what needs my attention?" without a
-/// tap (DESIGN.md §14.1, §14.8). Phase 0: layout and empty states only.
+/// tap (DESIGN.md §14.1, §14.8). The total and account balances are real; spending, upcoming,
+/// goals and markets arrive in later slices.
 struct HomeView: View {
     let session: AppSession
     @State private var showingProfile = false
@@ -11,7 +12,7 @@ struct HomeView: View {
             GeometryReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.l) {
-                        BalanceCard(state: .empty)
+                        BalanceCard(state: cardState)
 
                         TileGrid {
                             InfoTile(title: "Spent", systemImage: "cart", detail: "Nothing yet")
@@ -24,9 +25,26 @@ struct HomeView: View {
                             Text("Accounts")
                                 .font(.title3.weight(.semibold))
                                 .accessibilityAddTraits(.isHeader)
-                            Text("Your accounts will show here once you add one from the Accounts tab.")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
+                            if session.accounts.accounts.isEmpty {
+                                Text("Your accounts will show here once you add one from the Accounts tab.")
+                                    .font(.callout)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                VStack(spacing: 0) {
+                                    ForEach(session.accounts.accounts) { account in
+                                        AccountRow(account: account)
+                                            .padding(.horizontal, Spacing.m)
+                                            .padding(.vertical, Spacing.xs)
+                                        if account.id != session.accounts.accounts.last?.id {
+                                            Divider().padding(.leading, Spacing.m)
+                                        }
+                                    }
+                                }
+                                .background(
+                                    Color(.secondarySystemGroupedBackground),
+                                    in: RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+                                )
+                            }
                         }
                     }
                     .padding(.horizontal, Spacing.screenMargin(for: proxy.size.width))
@@ -48,6 +66,19 @@ struct HomeView: View {
             .sheet(isPresented: $showingProfile) {
                 ProfileView(session: session)
             }
+            .task { await session.accounts.loadIfNeeded() }
+            .refreshable { await session.accounts.reload() }
+        }
+    }
+
+    private var cardState: BalanceCard.State {
+        let store = session.accounts
+        guard let currency = session.profile?.displayCurrency else { return .loading }
+        if store.accounts.isEmpty, store.state == .idle || store.state == .loading { return .loading }
+        switch AccountsSummary.make(store.accounts, displayCurrency: currency) {
+        case .empty: return .empty
+        case let .total(total, excluded): return .total(total, excluded: excluded)
+        case .unavailable: return .unavailable
         }
     }
 }

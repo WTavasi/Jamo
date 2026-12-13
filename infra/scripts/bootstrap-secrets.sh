@@ -47,7 +47,7 @@ unusable() { openssl rand -hex 32 | tr -d '\n'; }
 
 # ADR-0026: one Ed25519 key per service for service tokens, and the gateway's 32-byte key for
 # keyed hashes in rate-limit keys. Public keys go only to the services that accept the caller.
-for svc in gateway identity audit_sink; do
+for svc in gateway identity portfolio audit_sink; do
   if [ ! -s "$DIR/svc_${svc}_key" ]; then
     openssl genpkey -algorithm ed25519 -out "$DIR/svc_${svc}_key" 2>/dev/null
     echo "created svc_${svc}_key"
