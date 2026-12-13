@@ -3,6 +3,8 @@ import { createPrisma, type PrismaClient } from '../../common/db/prisma';
 import { HealthModule } from '../../common/health/health.controller';
 import { AccountsController } from './accounts.controller';
 import { AccountsService } from './accounts.service';
+import { GoalsController } from './goals.controller';
+import { GoalsService } from './goals.service';
 import { TransactionsController } from './transactions.controller';
 import { TransactionsService } from './transactions.service';
 
@@ -17,13 +19,13 @@ class Connections implements OnApplicationShutdown {
 }
 
 /**
- * Z2 Core – portfolio: accounts and transactions now; goals, holdings and FX later (ADR-0008).
+ * Z2 Core – portfolio: accounts, transactions and goals now; holdings and FX later (ADR-0008).
  * Reachable only by the gateway, with service tokens; health is public. Its database role
  * reaches only the portfolio schema; its Vault role may only unwrap owner data keys (ADR-0024).
  */
 @Module({
   imports: [HealthModule],
-  controllers: [AccountsController, TransactionsController],
+  controllers: [AccountsController, TransactionsController, GoalsController],
   providers: [
     { provide: PRISMA, useFactory: () => createPrisma('portfolio_svc') },
     { provide: AccountsService, inject: [PRISMA], useFactory: (db: PrismaClient) => new AccountsService(db) },
@@ -32,6 +34,7 @@ class Connections implements OnApplicationShutdown {
       inject: [PRISMA, AccountsService],
       useFactory: (db: PrismaClient, accounts: AccountsService) => new TransactionsService(db, accounts),
     },
+    { provide: GoalsService, inject: [PRISMA], useFactory: (db: PrismaClient) => new GoalsService(db) },
     Connections,
   ],
 })

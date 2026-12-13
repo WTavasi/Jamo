@@ -15,6 +15,8 @@ extension GatewayStub {
             accountsRoute(path)
         } else if path.hasPrefix("/v1/transactions") {
             transactionsRoute(path)
+        } else if path.hasPrefix("/v1/goals") {
+            goalsRoute(path)
         } else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         }
@@ -68,6 +70,33 @@ extension GatewayStub {
             respond(200, Data(#"{"transaction":\#(cleared),"account":\#(Self.movedAccountJSON)}"#.utf8))
         case "/v1/transactions/remove":
             respond(200, Data(#"{"account":\#(Self.mpesaJSON)}"#.utf8))
+        default:
+            respond(400, Data(#"{"error":{"code":"validation_failed"}}"#.utf8))
+        }
+    }
+}
+
+/// GatewayStub routes for goals: one goal linked to M-Pesa (a1).
+extension GatewayStub {
+    static let feesJSON = #"{"id":"g1","name":"School fees","targetMinor":"250010000","savedMinor":"0","currency":"KES","#
+        + #""linkedAccountId":"a1","dueDate":"2027-01-05"}"#
+
+    func goalsRoute(_ path: String) {
+        guard request.value(forHTTPHeaderField: "authorization") == "Bearer \(Self.freshToken)" else {
+            return respond(401, Data(#"{"error":{"code":"unauthenticated"}}"#.utf8))
+        }
+        let body = String(bytes: Self.body(of: request), encoding: .utf8) ?? ""
+        switch (request.httpMethod ?? "", path) {
+        case ("GET", "/v1/goals"):
+            respond(200, Data(#"{"goals":[\#(Self.feesJSON)]}"#.utf8))
+        case ("POST", "/v1/goals"):
+            let holiday = #"{"id":"g2","name":"Holiday","targetMinor":"100000","savedMinor":"25000","currency":"KES","#
+                + #""linkedAccountId":null,"dueDate":null}"#
+            respond(201, Data(holiday.utf8))
+        case ("POST", "/v1/goals/update") where body.contains(#""linkedAccountId":null"#):
+            respond(200, Data(Self.feesJSON.replacingOccurrences(of: #""a1""#, with: "null").utf8))
+        case ("POST", "/v1/goals/remove"):
+            respond(204, Data())
         default:
             respond(400, Data(#"{"error":{"code":"validation_failed"}}"#.utf8))
         }

@@ -41,6 +41,7 @@ final class AppSession {
     /// ADR-0031: financial data, in memory only; cleared on lock and sign-out.
     let accounts = AccountsStore()
     let transactions = TransactionsStore()
+    let goals = GoalsStore()
     private let keychain: Keychain
     private let defaults: UserDefaults
     private var backgroundedAt: Date?
@@ -60,6 +61,7 @@ final class AppSession {
         }
         accounts.session = self
         transactions.session = self
+        goals.session = self
     }
 
     static func live() -> AppSession {
@@ -166,6 +168,7 @@ final class AppSession {
         guard phase == .unlocked else { return }
         accounts.clear()
         transactions.clear()
+        goals.clear()
         phase = .locked
     }
 
@@ -201,6 +204,7 @@ final class AppSession {
         profile = nil
         accounts.clear()
         transactions.clear()
+        goals.clear()
         signedOutReason = reason
         phase = .signedOut
     }
