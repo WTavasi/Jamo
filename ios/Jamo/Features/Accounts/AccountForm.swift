@@ -121,7 +121,7 @@ struct AccountForm: View {
             ) {
                 Button("Remove account", role: .destructive) { remove() }
             } message: {
-                Text("Its name and balance are deleted from Jamo straight away.")
+                Text("Its name, balance and transactions are deleted from Jamo straight away.")
             }
             .interactiveDismissDisabled(isBusy)
         }
@@ -173,9 +173,10 @@ struct AccountForm: View {
 
     // MARK: Rules shared with the server (backend/src/common/contracts/accounts.ts)
 
-    /// 1–60 characters: letters, marks, digits, spaces and everyday punctuation.
+    /// 1–60 characters (UTF-16 units, as the server counts them): letters, marks, digits,
+    /// spaces and everyday punctuation.
     static func isValidName(_ name: String) -> Bool {
-        (1...60).contains(name.count)
+        (1...60).contains(name.utf16.count)
             && name.range(of: #"^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} '’.,()&/#+-]*$"#, options: .regularExpression) != nil
     }
 

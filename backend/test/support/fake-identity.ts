@@ -9,9 +9,10 @@ function matches(row: Row, where: Where): boolean {
     if (key === 'OR') return (want as Where[]).some((w) => matches(row, w));
     const have = row[key];
     if (want !== null && typeof want === 'object' && !(want instanceof Date)) {
-      const op = want as { gt?: Date | bigint; lt?: Date | bigint };
+      const op = want as { gt?: Date | bigint; gte?: Date | bigint; lt?: Date | bigint | string };
       if (op.gt !== undefined) return have !== null && (have as Date | bigint) > op.gt;
-      if (op.lt !== undefined) return have !== null && (have as Date | bigint) < op.lt;
+      if (op.gte !== undefined) return have !== null && (have as Date | bigint) >= op.gte;
+      if (op.lt !== undefined) return have !== null && (have as Date | bigint | string) < op.lt;
     }
     if (want instanceof Date) return have instanceof Date && have.getTime() === want.getTime();
     return have === want;

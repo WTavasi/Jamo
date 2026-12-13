@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Home answers "How much do I have, what changed, and what needs my attention?" without a
-/// tap (DESIGN.md §14.1, §14.8). The total and account balances are real; spending, upcoming,
-/// goals and markets arrive in later slices.
+/// tap (DESIGN.md §14.1, §14.8). The total, account balances and this month's spending are
+/// real; upcoming, goals and markets arrive in later slices.
 struct HomeView: View {
     let session: AppSession
     @State private var showingProfile = false
@@ -15,7 +15,7 @@ struct HomeView: View {
                         BalanceCard(state: cardState)
 
                         TileGrid {
-                            InfoTile(title: "Spent", systemImage: "cart", detail: "Nothing yet")
+                            spentTile
                             InfoTile(title: "Upcoming", systemImage: "calendar", detail: "Nothing due")
                             InfoTile(title: "Goals", systemImage: "target", detail: "No goals yet")
                             InfoTile(title: "Markets", systemImage: "chart.line.uptrend.xyaxis", detail: "No holdings yet")
@@ -66,8 +66,32 @@ struct HomeView: View {
             .sheet(isPresented: $showingProfile) {
                 ProfileView(session: session)
             }
-            .task { await session.accounts.loadIfNeeded() }
-            .refreshable { await session.accounts.reload() }
+            .task {
+                await session.accounts.loadIfNeeded()
+                await session.transactions.loadIfNeeded()
+            }
+            .refreshable {
+                await session.accounts.reload()
+                await session.transactions.reload()
+            }
+        }
+    }
+
+    /// Money out this month in the display currency (transfers excluded).
+    @ViewBuilder private var spentTile: some View {
+        let store = session.transactions
+        if store.state == .loaded, let currency = session.profile?.displayCurrency,
+           let summary = SpendingSummary.make(store.transactions, since: store.monthStart, displayCurrency: currency),
+           summary.total.minorUnits > 0 || !summary.excluded.isEmpty {
+            InfoTile(
+                title: "Spent this month",
+                systemImage: "cart",
+                amount: summary.total.formatted(),
+                footnote: summary.byCategory.first.map { Text("Most on \(Text($0.category.title))") }
+            )
+            .accessibilityIdentifier("home-spent")
+        } else {
+            InfoTile(title: "Spent", systemImage: "cart", detail: "Nothing yet")
         }
     }
 

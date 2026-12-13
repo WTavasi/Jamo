@@ -1,19 +1,13 @@
 import { Body, Controller, Get, Header, HttpCode, Inject, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
-import type { z } from 'zod';
 import * as contract from '../../common/contracts/accounts';
+import { parseBody as parse } from '../../common/contracts/parse';
 import { AppError } from '../../common/errors/app-error';
 import type { InternalClient } from '../../common/internal-http/internal-client';
 import { DeviceSigned } from '../../security/policy/device-signed.decorator';
 import { DeviceSignatureGuard, verified } from './device-signature.guard';
 
 export const PORTFOLIO_CLIENT = Symbol('PORTFOLIO_CLIENT');
-
-function parse<T extends z.ZodType>(schema: T, body: unknown): z.infer<T> {
-  const result = schema.safeParse(body);
-  if (!result.success) throw new AppError('validation_failed', 'body_invalid');
-  return result.data;
-}
 
 /**
  * DESIGN.md §6.2: manual accounts. Signed by the device and tied to a session (ADR-0004); the

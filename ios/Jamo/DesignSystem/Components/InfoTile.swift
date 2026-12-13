@@ -4,17 +4,41 @@ import SwiftUI
 struct InfoTile: View {
     let title: LocalizedStringKey
     let systemImage: String
-    let detail: LocalizedStringKey
+    let detail: Text
+    var footnote: Text?
+    /// Hidden in screenshots and the app switcher (amounts).
+    var sensitive = false
+
+    init(title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey) {
+        self.title = title
+        self.systemImage = systemImage
+        self.detail = Text(detail)
+    }
+
+    init(title: LocalizedStringKey, systemImage: String, amount: String, footnote: Text?) {
+        self.title = title
+        self.systemImage = systemImage
+        self.detail = Text(amount).monospacedDigit()
+        self.footnote = footnote
+        self.sensitive = true
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Label(title, systemImage: systemImage)
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
-            Text(detail)
+            detail
                 .font(.headline)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
+                .privacySensitive(sensitive)
+            if let footnote {
+                footnote
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)

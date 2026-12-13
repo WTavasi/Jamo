@@ -274,3 +274,59 @@ model Account {
   @@map("accounts")
   @@schema("portfolio")
 }
+
+enum TransactionCategory {
+  food
+  transport
+  housing
+  bills
+  shopping
+  health
+  education
+  entertainment
+  family
+  savings
+  income
+  transfer
+  fees
+  other
+
+  @@schema("portfolio")
+}
+
+enum TransactionSource {
+  manual
+
+  @@schema("portfolio")
+}
+
+/// Phase 2: money in and out of an account, entered by hand. Changes the account's balance.
+model Transaction {
+  /// @purpose Random transaction identifier (never sequential, §6.1) @retention With its account; until removed or deletion
+  id           String              @id @db.Uuid
+  /// @purpose Owner; every query is scoped by it @retention With its account; until removed or deletion
+  userId       String              @map("user_id") @db.Uuid
+  /// @purpose The account the money moved in or out of @retention With its account; until removed or deletion
+  accountId    String              @map("account_id") @db.Uuid
+  /// @purpose Order Activity and work out monthly spending @retention With its account; until removed or deletion
+  postedAt     DateTime            @map("posted_at") @db.Timestamptz(3)
+  /// @purpose Show the amount; signed integer minor units, negative is money out (ADR-0014) [encrypted] @retention With its account; until removed or deletion
+  amountMinor  String              @map("amount_minor")
+  /// @purpose ISO 4217 code, copied from the account (ADR-0014) @retention With its account; until removed or deletion
+  currency     String              @db.Char(3)
+  /// @purpose Let the user recognise the transaction [encrypted] @retention With its account; until removed or deletion
+  description  String
+  /// @purpose Who was paid or who paid, if the user adds it [encrypted] @retention With its account; until removed or deletion
+  counterparty String?
+  /// @purpose Spending by category @retention With its account; until removed or deletion
+  category     TransactionCategory
+  /// @purpose Say where the transaction came from (manual now; imported and synced in Phase 3) @retention With its account; until removed or deletion
+  source       TransactionSource   @default(manual)
+  /// @purpose Keep the order of transactions entered at the same time @retention With its account; until removed or deletion
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, postedAt(sort: Desc), id(sort: Desc)], map: "transactions_user_posted")
+  @@index([accountId, postedAt(sort: Desc), id(sort: Desc)], map: "transactions_account_posted")
+  @@map("transactions")
+  @@schema("portfolio")
+}
