@@ -133,6 +133,63 @@ final class LiveStackUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No accounts yet"].waitForExistence(timeout: 10), "The account is gone")
     }
 
+    /// Phase 2: a transaction moves the account's balance, shows in Activity and in Home's
+    /// "Spent", and removing it puts the balance back.
+    @MainActor
+    func testTransactionMovesTheBalanceAndShowsOnHome() async throws {
+        let app = SignedOut.launch()
+        _ = try await signUp(app)
+
+        app.tabBars.buttons["Accounts"].tap()
+        let addAccount = app.buttons["accounts-add"]
+        XCTAssertTrue(addAccount.waitForExistence(timeout: 10))
+        addAccount.tap()
+        let name = app.textFields["account-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        type("M-Pesa", into: name)
+        type("1000", into: app.textFields["account-balance"])
+        app.buttons["account-save"].tap()
+        XCTAssertTrue(app.staticTexts["M-Pesa"].waitForExistence(timeout: 10))
+
+        app.tabBars.buttons["Activity"].tap()
+        let add = app.buttons["activity-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        XCTAssertTrue(add.isEnabled, "An account exists, so a transaction can be added")
+        add.tap()
+        let amount = app.textFields["transaction-amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        type("250.50", into: amount)
+        type("Lunch", into: app.textFields["transaction-description"])
+        keep(app, "Add transaction")
+        app.buttons["transaction-save"].tap()
+
+        let row = app.buttons.containing(.staticText, identifier: "Lunch").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "The transaction is listed")
+        keep(app, "Activity")
+
+        app.tabBars.buttons["Home"].tap()
+        let total = app.staticTexts.matching(identifier: "net-worth-total").firstMatch
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        XCTAssertTrue(total.label.contains("749.50"), "The balance went down by the amount (\(total.label))")
+        let spent = app.descendants(matching: .any).matching(identifier: "home-spent").firstMatch
+        XCTAssertTrue(spent.waitForExistence(timeout: 10))
+        XCTAssertTrue(spent.label.contains("250.50"), "Home shows this month's spending (\(spent.label))")
+        keep(app, "Home with spending")
+
+        app.tabBars.buttons["Activity"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        let remove = app.buttons["transaction-remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        app.sheets.buttons["Remove transaction"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["No activity yet"].waitForExistence(timeout: 10), "The transaction is gone")
+
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        XCTAssertTrue(total.label.contains("1,000.00"), "The balance is back (\(total.label))")
+    }
+
     // MARK: Flows
 
     /// Welcome → details → email code → password → authenticator → recovery codes → PIN → Home.

@@ -185,10 +185,52 @@ expect(r.status === 404, "they cannot remove the first person's account");
 r = await call(device, 'GET', '/v1/accounts', undefined, { token });
 expect(r.body?.accounts?.find((a) => a.id === accountId)?.name === 'M-Pesa', "the first person's account is unchanged");
 
+console.log('Manual transactions (threat model phase-2-transactions)');
+// The account's balance is 99 here.
+const lunch = { accountId, amountMinor: '-2500', description: 'Lunch at Java', counterparty: 'Java House', category: 'food', postedAt: new Date().toISOString() };
+r = await call(device, 'POST', '/v1/transactions', lunch, { token });
+const lunchId = r.body?.transaction?.id;
+expect(r.status === 201 && r.body?.transaction?.amountMinor === '-2500' && r.body?.transaction?.currency === 'KES' && r.body?.account?.balanceMinor === '-2401', 'a transaction is recorded and moves the balance');
+r = await call(device, 'POST', '/v1/transactions/update', { id: lunchId, amountMinor: '-3000', category: 'entertainment' }, { token });
+expect(r.status === 200 && r.body?.transaction?.category === 'entertainment' && r.body?.account?.balanceMinor === '-2901', 'an edit moves the balance by the difference');
+// Twenty adds at once on one account: the row lock must not lose any of them.
+const burst = await Promise.all(
+  Array.from({ length: 20 }, () => call(device, 'POST', '/v1/transactions', { ...lunch, amountMinor: '100', category: 'income', description: 'Tip' }, { token })),
+);
+expect(burst.every((b) => b.status === 201), 'twenty concurrent transactions are all recorded');
+r = await call(device, 'GET', '/v1/accounts', undefined, { token });
+expect(r.body?.accounts?.find((a) => a.id === accountId)?.balanceMinor === '-901', 'and the balance counts every one of them');
+r = await call(device, 'POST', '/v1/transactions/list', { accountId, limit: 5 }, { token });
+expect(r.status === 200 && r.body?.transactions?.length === 5 && r.body?.more === true, 'transactions come back a page at a time');
+r = await call(device, 'POST', '/v1/transactions', { ...lunch, amountMinor: -2500 }, { token });
+expect(r.status === 400, 'an amount sent as a JSON number is refused');
+r = await call(device, 'POST', '/v1/transactions', { ...lunch, amountMinor: '0' }, { token });
+expect(r.status === 400, 'a zero amount is refused');
+r = await call(device, 'POST', '/v1/transactions', { ...lunch, currency: 'USD' }, { token });
+expect(r.status === 400, 'a transaction cannot choose its own currency');
+r = await call(device, 'POST', '/v1/transactions', { ...lunch, amountMinor: '-999999999999999999', category: 'fees' }, { token });
+expect(r.status === 400 && r.body?.error?.code === 'validation_failed', 'a balance past 18 digits is refused');
+r = await call(device, 'GET', '/v1/accounts', undefined, { token });
+expect(r.body?.accounts?.find((a) => a.id === accountId)?.balanceMinor === '-901', 'and the refused change wrote nothing');
+r = await call(stranger, 'POST', '/v1/transactions/list', {}, { token });
+expect(r.status === 401, 'transactions need the device key as well as the token');
+r = await call(otherDevice, 'POST', '/v1/transactions/list', { accountId }, { token: otherToken });
+expect(r.status === 200 && r.body?.transactions?.length === 0, "the second person sees none of the first person's transactions");
+r = await call(otherDevice, 'POST', '/v1/transactions', { ...lunch, amountMinor: '-1' }, { token: otherToken });
+expect(r.status === 404, "they cannot post to the first person's account");
+r = await call(otherDevice, 'POST', '/v1/transactions/update', { id: lunchId, amountMinor: '-1' }, { token: otherToken });
+expect(r.status === 404, "they cannot change the first person's transaction");
+r = await call(otherDevice, 'POST', '/v1/transactions/remove', { id: lunchId }, { token: otherToken });
+expect(r.status === 404, "they cannot remove the first person's transaction");
+r = await call(device, 'POST', '/v1/transactions/remove', { id: lunchId }, { token });
+expect(r.status === 200 && r.body?.account?.balanceMinor === '2099', 'removing a transaction moves the balance back');
+
 r = await call(device, 'POST', '/v1/accounts/remove', { id: accountId }, { token });
 expect(r.status === 204, 'the owner removes an account');
 r = await call(device, 'GET', '/v1/accounts', undefined, { token });
 expect(r.body?.accounts?.length === 1 && !r.body.accounts.some((a) => a.id === accountId), 'and it is gone');
+r = await call(device, 'POST', '/v1/transactions/list', { accountId }, { token });
+expect(r.status === 200 && r.body?.transactions?.length === 0, 'its transactions went with it');
 
 console.log('Step-up (§5.4)');
 r = await call(device, 'POST', '/v1/step-up', { totpCode: wrongTotp(secret) }, { token });

@@ -13,6 +13,8 @@ extension GatewayStub {
             recoveryRoute(path)
         } else if path.hasPrefix("/v1/accounts") {
             accountsRoute(path)
+        } else if path.hasPrefix("/v1/transactions") {
+            transactionsRoute(path)
         } else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         }
@@ -37,6 +39,37 @@ extension GatewayStub {
             respond(204, Data())
         default:
             respond(404, Data(#"{"error":{"code":"not_found"}}"#.utf8))
+        }
+    }
+}
+
+/// GatewayStub routes for manual transactions. The list has one lunch on M-Pesa; every change
+/// answers with M-Pesa's balance moved to "124980000" (stands for the server's adjustment).
+extension GatewayStub {
+    static let lunchJSON = #"{"id":"t1","accountId":"a1","amountMinor":"-2500","currency":"KES","description":"Lunch","#
+        + #""counterparty":null,"category":"food","source":"manual","postedAt":"2026-12-12T09:30:00.000Z"}"#
+    static let movedAccountJSON = mpesaJSON.replacingOccurrences(of: "125005000", with: "124980000")
+
+    func transactionsRoute(_ path: String) {
+        guard request.value(forHTTPHeaderField: "authorization") == "Bearer \(Self.freshToken)" else {
+            return respond(401, Data(#"{"error":{"code":"unauthenticated"}}"#.utf8))
+        }
+        let body = String(bytes: Self.body(of: request), encoding: .utf8) ?? ""
+        switch path {
+        case "/v1/transactions/list":
+            respond(200, Data(#"{"transactions":[\#(Self.lunchJSON)],"more":false}"#.utf8))
+        case "/v1/transactions":
+            let fare = Self.lunchJSON.replacingOccurrences(of: #""id":"t1""#, with: #""id":"t2""#)
+                .replacingOccurrences(of: "Lunch", with: "Fare")
+                .replacingOccurrences(of: "2026-12-12T09:30", with: "2026-12-12T18:00")
+            respond(201, Data(#"{"transaction":\#(fare),"account":\#(Self.movedAccountJSON)}"#.utf8))
+        case "/v1/transactions/update" where body.contains(#""counterparty":null"#):
+            let cleared = Self.lunchJSON.replacingOccurrences(of: "food", with: "entertainment")
+            respond(200, Data(#"{"transaction":\#(cleared),"account":\#(Self.movedAccountJSON)}"#.utf8))
+        case "/v1/transactions/remove":
+            respond(200, Data(#"{"account":\#(Self.mpesaJSON)}"#.utf8))
+        default:
+            respond(400, Data(#"{"error":{"code":"validation_failed"}}"#.utf8))
         }
     }
 }

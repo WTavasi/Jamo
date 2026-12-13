@@ -60,8 +60,16 @@ final class AccountsStore {
     func remove(id: String) async -> String? {
         await run { api, token throws(GatewayError) in
             try await api.removeAccount(token: token, id: id)
-            return { store in store.accounts.removeAll { $0.id == id } }
+            return { store in
+                store.accounts.removeAll { $0.id == id }
+                store.session?.transactions.dropAccount(id)
+            }
         }
+    }
+
+    /// A transaction moved this account's balance; the server sent the account back.
+    func replace(_ account: Account) {
+        if let index = accounts.firstIndex(where: { $0.id == account.id }) { accounts[index] = account }
     }
 
     /// Forgets everything (ADR-0031).

@@ -11,7 +11,7 @@ import { decodeEnvelope, decryptField, encodeEnvelope, encryptField, randomId } 
 
 const TABLE = 'accounts';
 
-interface AccountRow {
+export interface AccountRow {
   readonly id: string;
   readonly kind: AccountKind;
   readonly name: string;
@@ -21,11 +21,11 @@ interface AccountRow {
 }
 
 /** ADR-0014: the validated decimal string as a bigint, back in canonical form ("007" → "7", "-0" → "0"). */
-function minorUnits(value: string): string {
+export function minorUnits(value: string): string {
   return BigInt(value).toString();
 }
 
-const VIEW_COLUMNS = { id: true, kind: true, name: true, currency: true, balanceMinor: true, balanceAt: true } as const;
+export const VIEW_COLUMNS = { id: true, kind: true, name: true, currency: true, balanceMinor: true, balanceAt: true } as const;
 
 export class AccountsService {
   constructor(private readonly db: PrismaClient) {}
@@ -86,15 +86,16 @@ export class AccountsService {
     if (count !== 1) throw new AppError('not_found', 'account_not_found');
   }
 
-  private async seal(value: string, column: 'name' | 'balance_minor', ownerId: string): Promise<string> {
+  async seal(value: string, column: 'name' | 'balance_minor', ownerId: string): Promise<string> {
     return encodeEnvelope(await encryptField(value, { table: TABLE, column, ownerId }));
   }
 
-  private async open(stored: string, column: 'name' | 'balance_minor', ownerId: string): Promise<string> {
+  async open(stored: string, column: 'name' | 'balance_minor', ownerId: string): Promise<string> {
     return decryptField(decodeEnvelope(stored), { table: TABLE, column, ownerId });
   }
 
-  private async view(row: AccountRow, userId: string): Promise<AccountView> {
+  /** The account as the app sees it; fails the request if a field does not decrypt. */
+  async view(row: AccountRow, userId: string): Promise<AccountView> {
     const [name, balance] = await Promise.all([
       this.open(row.name, 'name', userId),
       this.open(row.balanceMinor, 'balance_minor', userId),

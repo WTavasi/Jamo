@@ -40,6 +40,7 @@ final class AppSession {
     let api: AuthAPI?
     /// ADR-0031: financial data, in memory only; cleared on lock and sign-out.
     let accounts = AccountsStore()
+    let transactions = TransactionsStore()
     private let keychain: Keychain
     private let defaults: UserDefaults
     private var backgroundedAt: Date?
@@ -58,6 +59,7 @@ final class AppSession {
             phase = CryptoLayer.hasPin(keychain: keychain) ? .locked : .needsPin
         }
         accounts.session = self
+        transactions.session = self
     }
 
     static func live() -> AppSession {
@@ -163,6 +165,7 @@ final class AppSession {
     func lock() {
         guard phase == .unlocked else { return }
         accounts.clear()
+        transactions.clear()
         phase = .locked
     }
 
@@ -197,6 +200,7 @@ final class AppSession {
         faceIDEnabled = false
         profile = nil
         accounts.clear()
+        transactions.clear()
         signedOutReason = reason
         phase = .signedOut
     }
