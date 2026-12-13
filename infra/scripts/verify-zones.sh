@@ -76,6 +76,7 @@ body=$(curl -s http://127.0.0.1:8080/accounts)
 echo "$body" | grep -Eq '^\{"error":\{"code":"not_found","message":"[^"]+","requestId":"[A-Za-z0-9_-]{22}"\}\}$' \
   && ok "unknown route answered with the safe error shape only" || bad "safe error shape (got $body)"
 expect_open gateway 172.31.2.11 3000 "gateway -> identity (allowed)"
+expect_open gateway 172.31.2.12 3000 "gateway -> portfolio (allowed)"
 expect_closed gateway 172.31.3.20 5432 "gateway -> postgres blocked"
 expect_closed gateway 172.31.3.21 6379 "gateway -> redis blocked"
 expect_closed gateway 172.31.3.22 8200 "gateway -> vault blocked"
@@ -188,7 +189,11 @@ expect_vault identity POST transit/sign/sig-audit-checkpoint 403 '{"input":"AA==
 expect_vault audit-sink GET kv/data/jamo/deks/global 403 "" "audit-sink cannot read data keys"
 expect_vault audit-sink POST transit/decrypt/owner-global 403 '{"ciphertext":"vault:v1:AA=="}' "audit-sink cannot unwrap data keys"
 expect_vault audit-sink GET transit/keys/sig-audit-checkpoint 200 "" "audit-sink can read the checkpoint public key"
-expect_vault portfolio GET kv/data/jamo/deks/global no-credentials "" "portfolio has no Vault credentials"
+expect_vault portfolio GET kv/data/jamo/deks/global 403 "" "portfolio cannot read the global wrapped data key"
+expect_vault portfolio POST transit/decrypt/owner-global 403 '{"ciphertext":"vault:v1:AA=="}' "portfolio cannot unwrap the global key"
+expect_vault portfolio POST transit/keys/owner-verify-zones 403 '{"type":"aes256-gcm96"}' "portfolio cannot create data keys"
+expect_vault portfolio DELETE kv/metadata/jamo/deks/verify-zones 403 "" "portfolio cannot shred data keys"
+expect_vault portfolio POST transit/encrypt/queue-mail 403 '{"plaintext":"AA=="}' "portfolio cannot use the mail queue key"
 expect_vault identity POST transit/encrypt/queue-mail 200 '{"plaintext":"AA=="}' "identity can encrypt queued emails"
 expect_vault identity POST transit/decrypt/queue-mail 403 '{"ciphertext":"vault:v1:AA=="}' "identity cannot decrypt queued emails"
 expect_vault integrations POST transit/encrypt/queue-mail 403 '{"plaintext":"AA=="}' "integrations cannot encrypt queued emails"
@@ -211,6 +216,12 @@ r=$(http_status gateway http://172.31.2.11:3000/internal/sign-in "st1.e30.AAAA")
 [ "$r" = 401 ] && ok "identity refuses a forged service token" || bad "identity forged token (got $r)"
 r=$(http_status identity http://172.31.6.14:3000/internal/events)
 [ "$r" = 401 ] && ok "audit-sink refuses an event without a service token" || bad "audit-sink without token (got $r)"
+r=$(http_status gateway http://172.31.2.12:3000/internal/accounts)
+[ "$r" = 401 ] && ok "portfolio refuses an internal call without a service token" || bad "portfolio without token (got $r)"
+r=$(http_status identity http://172.31.2.12:3000/internal/accounts)
+[ "$r" = 401 ] && ok "portfolio refuses identity (not an allowed caller)" || bad "portfolio from identity (got $r)"
+r=$(psql_super "select has_table_privilege('identity_svc','portfolio.accounts','SELECT')")
+[ "$r" = f ] && ok "identity cannot read portfolio accounts" || bad "identity on portfolio.accounts (got $r)"
 r=$(http_status portfolio http://172.31.6.14:3000/internal/events)
 [ "$r" = 401 ] && ok "audit-sink refuses portfolio (not an allowed caller)" || bad "audit-sink from portfolio (got $r)"
 r=$(psql_super "select has_table_privilege('identity_svc','queue.mail_outbox','SELECT') or has_table_privilege('identity_svc','queue.mail_outbox','DELETE')")

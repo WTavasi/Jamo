@@ -7,7 +7,7 @@
 set -eu
 export VAULT_ADDR=http://172.31.3.22:8200
 INIT=/vault/init/init.json
-SERVICES="identity audit-sink integrations"
+SERVICES="identity portfolio audit-sink integrations"
 
 if [ ! -s "$INIT" ]; then
   echo "vault-init: initialising"

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// End-to-end check of sign-up, sign-in, step-up, devices and recovery through the running stack (DESIGN.md §5, ADR-0004,
+// End-to-end check of sign-up, sign-in, manual accounts, step-up, devices and recovery through the running stack (DESIGN.md §5, ADR-0004,
 // ADR-0026). Plays the iOS app: a P-256 device key signs every request. Reads the email code
 // from Mailpit. Synthetic data only; talks to 127.0.0.1 only. Exits non-zero on any failure.
 //
@@ -137,6 +137,58 @@ expect(r.status === 401, 'a stolen token is useless without the device key');
 // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
 r = await fetch(`${GATEWAY}/v1/me`, { headers: { authorization: `Bearer ${token}` } });
 expect(r.status === 401, 'an unsigned request is refused');
+
+console.log('Manual accounts (§6.2, §8.2)');
+r = await call(device, 'GET', '/v1/accounts', undefined, { token });
+expect(r.status === 200 && Array.isArray(r.body?.accounts) && r.body.accounts.length === 0, 'a new user has no accounts');
+const mpesa = { kind: 'mobile_money', name: 'M-Pesa', currency: 'KES', balanceMinor: '1250050' };
+r = await call(device, 'POST', '/v1/accounts', mpesa, { token });
+const accountId = r.body?.id;
+expect(r.status === 201 && r.body?.name === 'M-Pesa' && r.body?.balanceMinor === '1250050' && r.body?.currency === 'KES', 'an account is added');
+r = await call(device, 'POST', '/v1/accounts', { kind: 'bank', name: 'Dollar account', currency: 'USD', balanceMinor: '-999999999999999999' }, { token });
+expect(r.status === 201 && r.body?.balanceMinor === '-999999999999999999', 'an 18-digit negative balance stays exact');
+r = await call(device, 'GET', '/v1/accounts', undefined, { token });
+expect(r.status === 200 && r.body?.accounts?.length === 2 && r.body.accounts[0].id === accountId, 'both accounts are listed, oldest first');
+r = await call(device, 'POST', '/v1/accounts/update', { id: accountId, balanceMinor: '99' }, { token });
+expect(r.status === 200 && r.body?.balanceMinor === '99' && r.body?.name === 'M-Pesa', 'a balance is updated');
+r = await call(device, 'POST', '/v1/accounts', { ...mpesa, balanceMinor: 1250050 }, { token });
+expect(r.status === 400 && r.body?.error?.code === 'validation_failed', 'a balance sent as a JSON number is refused');
+r = await call(device, 'POST', '/v1/accounts', { ...mpesa, currency: 'ABC' }, { token });
+expect(r.status === 400, 'an unknown currency is refused');
+r = await call(device, 'POST', '/v1/accounts/remove', { id: "1' OR '1'='1" }, { token });
+expect(r.status === 400, 'a malformed account id is refused');
+r = await call(stranger, 'GET', '/v1/accounts', undefined, { token });
+expect(r.status === 401, 'accounts need the device key as well as the token');
+// nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
+const unsigned = await fetch(`${GATEWAY}/v1/accounts`, { headers: { authorization: `Bearer ${token}` } });
+expect(unsigned.status === 401, 'an unsigned accounts request is refused');
+
+// A second person (IDOR): they must not see, change or remove the first person's accounts.
+const otherDevice = newDevice();
+const otherEmail = `test-${randomUUID()}@example.com`;
+r = await call(otherDevice, 'POST', '/v1/signup/start', { ...profile, email: otherEmail, preferredName: 'Baraka' });
+const otherSignup = r.body?.signupId;
+const otherCode = (await mailFor(otherEmail, 'Your Jamo code'))?.match(/code to finish signing up is (\d{6})/)?.[1];
+await call(otherDevice, 'POST', '/v1/signup/verify-email', { signupId: otherSignup, code: otherCode });
+await call(otherDevice, 'POST', '/v1/signup/password', { signupId: otherSignup, password: `amber meadow ${randomUUID()}` });
+r = await call(otherDevice, 'POST', '/v1/signup/totp', { signupId: otherSignup });
+const otherSecret = r.body?.secret;
+r = await call(otherDevice, 'POST', '/v1/signup/complete', { signupId: otherSignup, totpCode: await freshTotp(otherSecret), deviceName: 'Other iPhone' });
+const otherToken = r.body?.sessionToken;
+expect(r.status === 201 && Boolean(otherToken), 'a second person signs up');
+r = await call(otherDevice, 'GET', '/v1/accounts', undefined, { token: otherToken });
+expect(r.status === 200 && r.body?.accounts?.length === 0, "they see none of the first person's accounts");
+r = await call(otherDevice, 'POST', '/v1/accounts/update', { id: accountId, name: 'Mine now' }, { token: otherToken });
+expect(r.status === 404 && r.body?.error?.code === 'not_found', "they cannot rename the first person's account");
+r = await call(otherDevice, 'POST', '/v1/accounts/remove', { id: accountId }, { token: otherToken });
+expect(r.status === 404, "they cannot remove the first person's account");
+r = await call(device, 'GET', '/v1/accounts', undefined, { token });
+expect(r.body?.accounts?.find((a) => a.id === accountId)?.name === 'M-Pesa', "the first person's account is unchanged");
+
+r = await call(device, 'POST', '/v1/accounts/remove', { id: accountId }, { token });
+expect(r.status === 204, 'the owner removes an account');
+r = await call(device, 'GET', '/v1/accounts', undefined, { token });
+expect(r.body?.accounts?.length === 1 && !r.body.accounts.some((a) => a.id === accountId), 'and it is gone');
 
 console.log('Step-up (§5.4)');
 r = await call(device, 'POST', '/v1/step-up', { totpCode: wrongTotp(secret) }, { token });

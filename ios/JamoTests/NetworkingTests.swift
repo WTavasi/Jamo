@@ -80,10 +80,8 @@ final class GatewayStub: URLProtocol {
         case "/v1/step-up", "/v1/security", "/v1/recovery-codes", "/v1/devices/remove", "/v1/approvals/approve",
              "/v1/approvals/decline":
             securityRoute(url.path)
-        case let path where path.hasPrefix("/v1/recover/"):
-            recoveryRoute(path)
         default:
-            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            prefixRoute(url.path)
         }
     }
 
@@ -109,7 +107,7 @@ final class GatewayStub: URLProtocol {
 
     /// Recovery routes (ADR-0027): signed with the device key, never a session. The stub accepts
     /// `rightPassword` and the authenticator code `123456`; anything else is refused.
-    private func recoveryRoute(_ path: String) {
+    func recoveryRoute(_ path: String) {
         guard request.value(forHTTPHeaderField: "x-jamo-device-key") != nil,
               request.value(forHTTPHeaderField: "authorization") == nil
         else { return respond(401, Data(#"{"error":{"code":"unauthenticated"}}"#.utf8)) }

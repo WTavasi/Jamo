@@ -2,6 +2,7 @@ import { Inject, Module, type OnApplicationShutdown, type OnModuleInit } from '@
 import { HealthModule } from '../../common/health/health.controller';
 import { InternalClient } from '../../common/internal-http/internal-client';
 import { createRedis, type Redis } from '../../common/redis/redis';
+import { AccountsController, PORTFOLIO_CLIENT } from './accounts.controller';
 import { AuthController } from './auth.controller';
 import { DeviceSignatureGuard, IDENTITY_CLIENT } from './device-signature.guard';
 import { EdgeStore } from './edge-store';
@@ -28,12 +29,12 @@ class EdgeConnection implements OnModuleInit, OnApplicationShutdown {
 
 /**
  * Z1 Edge – gateway (BFF): request signatures, nonces, rate limits and schema validation,
- * then forwards to identity with service tokens (ADR-0004, ADR-0008, ADR-0020). It holds no
+ * then forwards to identity and portfolio with service tokens (ADR-0004, ADR-0008, ADR-0020). It holds no
  * user data and reaches no data store except edge-redis.
  */
 @Module({
   imports: [HealthModule],
-  controllers: [AuthController],
+  controllers: [AuthController, AccountsController],
   providers: [
     {
       provide: EDGE_REDIS,
@@ -42,6 +43,7 @@ class EdgeConnection implements OnModuleInit, OnApplicationShutdown {
     },
     { provide: EdgeStore, inject: [EDGE_REDIS], useFactory: (redis: Redis) => new EdgeStore(redis) },
     { provide: IDENTITY_CLIENT, useFactory: () => new InternalClient(required('IDENTITY_URL'), 'identity') },
+    { provide: PORTFOLIO_CLIENT, useFactory: () => new InternalClient(required('PORTFOLIO_URL'), 'portfolio') },
     DeviceSignatureGuard,
     EdgeConnection,
   ],

@@ -18,7 +18,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["identity", "audit", "queue"]
+  schemas  = ["identity", "audit", "queue", "portfolio"]
 }
 
 enum UserRole {
@@ -237,4 +237,40 @@ model MailOutbox {
 
   @@map("mail_outbox")
   @@schema("queue")
+}
+
+// Phase 2: manual accounts (DESIGN.md §8.2). Only portfolio_svc reads and writes this schema.
+// link_id, the account number columns and stale arrive with linked accounts in Phase 3.
+enum AccountKind {
+  bank
+  mobile_money
+  sacco
+  chama
+  investment
+  other
+
+  @@schema("portfolio")
+}
+
+model Account {
+  /// @purpose Random account identifier (never sequential, §6.1) @retention Until removed or deletion
+  id           String      @id @db.Uuid
+  /// @purpose Owner; every query is scoped by it @retention Until removed or deletion
+  userId       String      @map("user_id") @db.Uuid
+  /// @purpose Group accounts by type on the Accounts tab @retention Until removed or deletion
+  kind         AccountKind
+  /// @purpose Let the user recognise the account [encrypted] @retention Until removed or deletion
+  name         String
+  /// @purpose ISO 4217 code of the balance (ADR-0014) @retention Until removed or deletion
+  currency     String      @db.Char(3)
+  /// @purpose Show the balance; integer minor units (ADR-0014) [encrypted] @retention Until removed or deletion
+  balanceMinor String      @map("balance_minor")
+  /// @purpose Show when the balance was last updated @retention Until removed or deletion
+  balanceAt    DateTime    @map("balance_at") @db.Timestamptz(3)
+  /// @purpose Keep accounts in the order they were added @retention Until removed or deletion
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, createdAt], map: "accounts_user_id")
+  @@map("accounts")
+  @@schema("portfolio")
 }

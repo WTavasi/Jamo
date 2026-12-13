@@ -341,7 +341,3 @@ struct DigitsField: View {
             }
     }
 }
-
-private extension Character {
-    var isASCIIDigit: Bool { ("0"..."9").contains(self) }
-}
