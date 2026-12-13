@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Home answers "How much do I have, what changed, and what needs my attention?" without a
 /// tap (DESIGN.md §14.1, §14.8). The total, account balances and this month's spending are
-/// real; upcoming, goals and markets arrive in later slices.
+/// real, and goals open from their tile; upcoming and markets arrive in later slices.
 struct HomeView: View {
     let session: AppSession
     @State private var showingProfile = false
@@ -17,7 +17,9 @@ struct HomeView: View {
                         TileGrid {
                             spentTile
                             InfoTile(title: "Upcoming", systemImage: "calendar", detail: "Nothing due")
-                            InfoTile(title: "Goals", systemImage: "target", detail: "No goals yet")
+                            NavigationLink { GoalsView(session: session) } label: { goalsTile }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("home-goals")
                             InfoTile(title: "Markets", systemImage: "chart.line.uptrend.xyaxis", detail: "No holdings yet")
                         }
 
@@ -69,11 +71,29 @@ struct HomeView: View {
             .task {
                 await session.accounts.loadIfNeeded()
                 await session.transactions.loadIfNeeded()
+                await session.goals.loadIfNeeded()
             }
             .refreshable {
                 await session.accounts.reload()
                 await session.transactions.reload()
+                await session.goals.reload()
             }
+        }
+    }
+
+    /// The goal nearest its due date (or the first), with its progress; tapping opens Goals.
+    @ViewBuilder private var goalsTile: some View {
+        let goals = session.goals.goals
+        let next = goals.min { ($0.dueDate ?? .distantEnd) < ($1.dueDate ?? .distantEnd) }
+        if let next, let progress = GoalProgress.make(next, accounts: session.accounts.accounts) {
+            InfoTile(
+                title: "Goals",
+                systemImage: "target",
+                amount: "\(progress.percent)%",
+                footnote: Text(goals.count == 1 ? "\(next.name)" : "\(next.name) and \(goals.count - 1) more")
+            )
+        } else {
+            InfoTile(title: "Goals", systemImage: "target", detail: goals.isEmpty ? "No goals yet" : "See your goals")
         }
     }
 

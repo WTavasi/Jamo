@@ -63,6 +63,7 @@ final class AccountsStore {
             return { store in
                 store.accounts.removeAll { $0.id == id }
                 store.session?.transactions.dropAccount(id)
+                store.session?.goals.unlinkAccount(id)
             }
         }
     }

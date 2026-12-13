@@ -270,6 +270,7 @@ model Account {
   /// @purpose Keep accounts in the order they were added @retention Until removed or deletion
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
 
+  @@unique([id, userId], map: "accounts_id_user_id")
   @@index([userId, createdAt], map: "accounts_user_id")
   @@map("accounts")
   @@schema("portfolio")
@@ -328,5 +329,33 @@ model Transaction {
   @@index([userId, postedAt(sort: Desc), id(sort: Desc)], map: "transactions_user_posted")
   @@index([accountId, postedAt(sort: Desc), id(sort: Desc)], map: "transactions_account_posted")
   @@map("transactions")
+  @@schema("portfolio")
+}
+
+/// Phase 2: something the user is saving towards. Progress is the linked account's balance,
+/// or the saved amount the user types when there is no link.
+model Goal {
+  /// @purpose Random goal identifier (never sequential, §6.1) @retention Until removed or deletion
+  id              String    @id @db.Uuid
+  /// @purpose Owner; every query is scoped by it @retention Until removed or deletion
+  userId          String    @map("user_id") @db.Uuid
+  /// @purpose Let the user recognise the goal [encrypted] @retention Until removed or deletion
+  name            String
+  /// @purpose The amount to reach; integer minor units (ADR-0014) [encrypted] @retention Until removed or deletion
+  targetMinor     String    @map("target_minor")
+  /// @purpose Progress when no account is linked; integer minor units [encrypted] @retention Until removed or deletion
+  savedMinor      String    @map("saved_minor")
+  /// @purpose ISO 4217 code of the target and saved amount (ADR-0014) @retention Until removed or deletion
+  currency        String    @db.Char(3)
+  /// @purpose The account whose balance is the progress; cleared if the account is removed @retention Until removed or deletion
+  linkedAccountId String?   @map("linked_account_id") @db.Uuid
+  /// @purpose When the user wants to reach the goal @retention Until removed or deletion
+  dueDate         DateTime? @map("due_date") @db.Date
+  /// @purpose Keep goals in the order they were added @retention Until removed or deletion
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId, createdAt], map: "goals_user_id")
+  @@index([linkedAccountId], map: "goals_linked_account_id")
+  @@map("goals")
   @@schema("portfolio")
 }

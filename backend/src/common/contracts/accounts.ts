@@ -15,13 +15,13 @@ const ISO_CURRENCIES: ReadonlySet<string> = new Set(Intl.supportedValuesOf('curr
 const accountId = z.uuid();
 const kind = z.enum(ACCOUNT_KINDS);
 // Letters, marks, digits, spaces and everyday punctuation; no control or format characters.
-const name = z
+export const ACCOUNT_NAME = z
   .string()
   .trim()
   .min(1)
   .max(60)
   .regex(/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} '’.,()&/#+-]*$/u);
-const currency = z
+export const CURRENCY = z
   .string()
   .regex(/^[A-Z]{3}$/)
   .refine((code) => ISO_CURRENCIES.has(code));
@@ -32,9 +32,9 @@ export const MINOR_UNITS = /^-?\d{1,18}$/;
 // bigint (canonical form) before storing.
 const balanceMinor = z.string().regex(MINOR_UNITS);
 
-export const createAccount = z.strictObject({ kind, name, currency, balanceMinor });
+export const createAccount = z.strictObject({ kind, name: ACCOUNT_NAME, currency: CURRENCY, balanceMinor });
 export const updateAccount = z
-  .strictObject({ id: accountId, kind: kind.optional(), name: name.optional(), balanceMinor: balanceMinor.optional() })
+  .strictObject({ id: accountId, kind: kind.optional(), name: ACCOUNT_NAME.optional(), balanceMinor: balanceMinor.optional() })
   .refine((input) => input.kind !== undefined || input.name !== undefined || input.balanceMinor !== undefined);
 export const removeAccount = z.strictObject({ id: accountId });
 
