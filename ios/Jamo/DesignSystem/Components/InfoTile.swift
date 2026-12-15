@@ -32,7 +32,7 @@ struct InfoTile: View {
                 .font(.headline)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
-                .privacySensitive(sensitive)
+                .sensitiveAmount(sensitive)
             if let footnote {
                 footnote
                     .font(.caption)

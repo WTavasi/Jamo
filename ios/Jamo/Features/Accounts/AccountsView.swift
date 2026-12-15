@@ -117,7 +117,7 @@ struct AccountRow: View {
                 }
             }
             .multilineTextAlignment(.trailing)
-            .privacySensitive()
+            .sensitiveAmount()
         }
         .padding(.vertical, Spacing.xxs)
         .contentShape(Rectangle())

@@ -1,7 +1,7 @@
 import XCTest
 
 // ADR-0030: Phase 2 flows against the running stack (manual accounts, transactions, goals,
-// display currency). The currency test needs rates: run infra/scripts/dev-fx-rates.sh first.
+// display currency, hide balances). The currency test needs rates: run infra/scripts/dev-fx-rates.sh first.
 // Same setup and helpers as LiveStackUITests; kept apart so each file stays readable.
 extension LiveStackUITests {
     /// Phase 2: a manual account is added, shows in the Accounts tab and in the Home total,
@@ -186,6 +186,42 @@ extension LiveStackUITests {
         let source = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'test rates'")).firstMatch
         XCTAssertTrue(source.exists, "The rate's source is shown")
         keep(app, "Home converted to KES")
+    }
+
+    /// Phase 2: the eye on Home hides every amount and shows them again (DESIGN.md §14.11).
+    @MainActor
+    func testHideBalancesRedactsAmounts() async throws {
+        let app = SignedOut.launch()
+        _ = try await signUp(app)
+
+        app.tabBars.buttons["Accounts"].tap()
+        let add = app.buttons["accounts-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.tap()
+        let name = app.textFields["account-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        type("Savings", into: name)
+        type("4321.09", into: app.textFields["account-balance"])
+        app.buttons["account-save"].tap()
+        XCTAssertTrue(app.buttons.containing(.staticText, identifier: "Savings").firstMatch.waitForExistence(timeout: 10))
+
+        app.tabBars.buttons["Home"].tap()
+        let amount = app.staticTexts.containing(NSPredicate(format: "label CONTAINS '4,321.09'")).firstMatch
+        XCTAssertTrue(amount.waitForExistence(timeout: 10), "The balance shows")
+        let eye = app.buttons["home-hide-balances"]
+        XCTAssertTrue(eye.waitForExistence(timeout: 5))
+        eye.tap()
+        let gone = NSPredicate(format: "exists == false")
+        await fulfillment(of: [XCTNSPredicateExpectation(predicate: gone, object: amount)], timeout: 5)
+        keep(app, "Home with balances hidden")
+
+        app.tabBars.buttons["Accounts"].tap()
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '4,321.09'")).firstMatch.exists,
+                       "Hidden on every tab")
+        app.tabBars.buttons["Home"].tap()
+        XCTAssertTrue(eye.waitForExistence(timeout: 5))
+        eye.tap()
+        XCTAssertTrue(amount.waitForExistence(timeout: 5), "Shown again")
     }
 
     /// From Home: Profile → Display currency → the code, back on Profile once saved, then Done.

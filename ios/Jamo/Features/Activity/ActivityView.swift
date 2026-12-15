@@ -166,7 +166,7 @@ struct TransactionRow: View {
                 .font(.body.monospacedDigit())
                 .foregroundStyle(transaction.amount.minorUnits > 0 ? Color(.growth) : .primary)
                 .multilineTextAlignment(.trailing)
-                .privacySensitive()
+                .sensitiveAmount()
         }
         .padding(.vertical, Spacing.xxs)
         .contentShape(Rectangle())
@@ -195,7 +195,7 @@ struct SpendingChart: View {
                 .foregroundStyle(.secondary)
             Text(summary.basis.formattedTotal)
                 .font(.title2.weight(.semibold).monospacedDigit())
-                .privacySensitive()
+                .sensitiveAmount()
             if !summary.byCategory.isEmpty {
                 Chart(summary.byCategory) { item in
                     BarMark(
@@ -207,7 +207,7 @@ struct SpendingChart: View {
                 .chartXAxis(.hidden)
                 .frame(height: CGFloat(summary.byCategory.count) * 28 + 8)
                 .accessibilityLabel("Spending by category")
-                .privacySensitive()
+                .sensitiveAmount()
             }
             if let note = summary.basis.note() {
                 Text(note).font(.footnote).foregroundStyle(.secondary)

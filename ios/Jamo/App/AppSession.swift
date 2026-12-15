@@ -36,6 +36,11 @@ final class AppSession {
     private(set) var profile: Profile?
     private(set) var signedOutReason: SignedOutReason?
     private(set) var faceIDEnabled: Bool
+    /// DESIGN.md §14.11: amounts are redacted on every tab while true. Lasts until the app locks;
+    /// each unlock starts from `hideBalancesByDefault`.
+    var balancesHidden: Bool
+    /// A preference on this phone, not financial data; removed on sign-out.
+    private(set) var hideBalancesByDefault: Bool
 
     let api: AuthAPI?
     /// ADR-0031: financial data, in memory only; cleared on lock and sign-out.
@@ -48,12 +53,16 @@ final class AppSession {
     private var backgroundedAt: Date?
     private let logger = Logger(subsystem: "com.jamo.app", category: "session")
     private static let faceIDKey = "appLock.biometricsEnabled"
+    private static let hideBalancesKey = "privacy.hideBalancesByDefault"
 
     init(api: AuthAPI?, keychain: Keychain = .app, defaults: UserDefaults = .standard) {
         self.api = api
         self.keychain = keychain
         self.defaults = defaults
         faceIDEnabled = defaults.bool(forKey: Self.faceIDKey)
+        let hide = defaults.bool(forKey: Self.hideBalancesKey)
+        hideBalancesByDefault = hide
+        balancesHidden = hide
         let hasToken = (try? keychain.read(.sessionToken)) != nil
         if !hasToken {
             phase = .signedOut
@@ -99,6 +108,12 @@ final class AppSession {
         setFaceID(enableFaceID)
         phase = .unlocked
         Task { await loadProfile() }
+    }
+
+    func setHideBalancesByDefault(_ hide: Bool) {
+        hideBalancesByDefault = hide
+        defaults.set(hide, forKey: Self.hideBalancesKey)
+        balancesHidden = hide
     }
 
     func setFaceID(_ enabled: Bool) {
@@ -172,6 +187,7 @@ final class AppSession {
         transactions.clear()
         goals.clear()
         rates.clear()
+        balancesHidden = hideBalancesByDefault
         phase = .locked
     }
 
@@ -214,6 +230,9 @@ final class AppSession {
         }
         defaults.removeObject(forKey: Self.faceIDKey)
         faceIDEnabled = false
+        defaults.removeObject(forKey: Self.hideBalancesKey)
+        hideBalancesByDefault = false
+        balancesHidden = false
         profile = nil
         accounts.clear()
         transactions.clear()

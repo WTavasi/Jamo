@@ -39,6 +39,14 @@ struct ProfileView: View {
                     .accessibilityIdentifier("profile-security-centre")
                 }
                 Section {
+                    Toggle(isOn: Binding(get: { session.hideBalancesByDefault }, set: { session.setHideBalancesByDefault($0) })) {
+                        Label("Hide balances when Jamo opens", systemImage: "eye.slash")
+                    }
+                    .accessibilityIdentifier("profile-hide-balances")
+                } footer: {
+                    Text("Amounts show as placeholders until you tap the eye on Home.")
+                }
+                Section {
                     Picker(selection: $appearance) {
                         ForEach(AppearancePreference.allCases) { option in
                             Text(option.title).tag(option)
@@ -70,6 +78,8 @@ struct ProfileView: View {
                 }
             }
             .navigationTitle(Text("Profile"))
+            // Profile shows no amounts; hiding balances must not blank the name or Security Centre.
+            .unredacted()
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .displayCurrency: DisplayCurrencyPicker(session: session) { path.removeAll() }

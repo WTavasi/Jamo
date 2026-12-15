@@ -83,6 +83,8 @@ struct MainTabsView: View {
                 SearchView()
             }
         }
+        // DESIGN.md §14.11: every amount marked sensitiveAmount() is hidden while this is on.
+        .redacted(reason: session.balancesHidden ? .privacy : [])
     }
 }
 

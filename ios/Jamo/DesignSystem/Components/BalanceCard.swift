@@ -35,7 +35,7 @@ struct BalanceCard: View {
                     .foregroundStyle(.white)
                     .minimumScaleFactor(0.5)
                     .lineLimit(1)
-                    .privacySensitive()
+                    .sensitiveAmount()
                     .accessibilityIdentifier("net-worth-total")
                 if let text = total.note() {
                     note(Text(text))

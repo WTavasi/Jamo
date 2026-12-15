@@ -47,7 +47,13 @@ struct AccountForm: View {
     private var nameIsValid: Bool { Self.isValidName(trimmedName) }
     private var canSave: Bool { nameIsValid && balance != nil && !isBusy }
 
+    /// Forms show their values even while balances are hidden: opening one is deliberate, and an
+    /// amount cannot be edited unseen (threat model phase-2-hide-balances).
     var body: some View {
+        form.unredacted()
+    }
+
+    private var form: some View {
         NavigationStack {
             Form {
                 Section {
