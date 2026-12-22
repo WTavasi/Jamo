@@ -18,7 +18,7 @@
     "check:repo": "node scripts/ci/purpose-tags.mts && node scripts/ci/egress-acl.mts && node scripts/ci/dependency-register.mts"
   },
   "dependencies": {
-    "@nestjs/common": "^12.6.3",
+    "@nestjs/common": "^12.7.0",
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@prisma/adapter-pg": "~7.10.1",
