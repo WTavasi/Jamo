@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # One image for every backend service; compose chooses the entry point per zone (ADR-0008).
 
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 WORKDIR /app
 RUN npm install --global --ignore-scripts pnpm@12.8.1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -12,7 +12,7 @@ COPY src ./src
 COPY config ./config
 RUN pnpm build && pnpm prune --prod --ignore-scripts
 
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 ENV NODE_ENV=production
 # CVE-2026-124747 (busybox wget): the base image does not ship the fix yet. The minimum versions
 # make the build fail if the fix is missing. Remove once the pinned base image includes it.
