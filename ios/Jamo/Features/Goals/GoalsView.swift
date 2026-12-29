@@ -93,11 +93,12 @@ struct GoalRow: View {
                 if let progress {
                     Text("\(progress.progress.formatted()) of \(goal.target.formatted())")
                         .font(.callout.monospacedDigit())
-                        .privacySensitive()
+                        .sensitiveAmount()
                 } else {
-                    Text("Target \(goal.target.formatted())").font(.callout).privacySensitive()
+                    Text("Target \(goal.target.formatted())").font(.callout).sensitiveAmount()
                 }
-                Text(details).font(.footnote).foregroundStyle(.secondary)
+                // "… to go" is an amount.
+                Text(details).font(.footnote).foregroundStyle(.secondary).sensitiveAmount()
             }
             Spacer(minLength: 0)
         }

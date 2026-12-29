@@ -58,6 +58,15 @@ struct HomeView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle(Text(Greeting.forNow(name: session.profile?.preferredName)))
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        session.balancesHidden.toggle()
+                    } label: {
+                        Image(systemName: session.balancesHidden ? "eye.slash" : "eye")
+                    }
+                    .accessibilityLabel(session.balancesHidden ? "Show balances" : "Hide balances")
+                    .accessibilityIdentifier("home-hide-balances")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingProfile = true

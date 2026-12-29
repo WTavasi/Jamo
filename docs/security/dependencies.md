@@ -33,9 +33,9 @@ advertising SDKs).
 
 | Image | Pinned by | Network access | Notes |
 | --- | --- | --- | --- |
-| `node:26-alpine` | Digest | Through zones only | Base for every backend service; npm and corepack removed from the runtime image |
+| `node:26-alpine` | Digest | Through zones only | Base for every backend service; npm and corepack removed from the runtime image; busybox patched at build from Alpine's signed repository (CVE-2026-124747) until the base image includes the fix |
 | `postgres:18-alpine` | Digest | `data` network only | |
 | `redis:8-alpine` | Digest | `data` network only | ACL users per service |
 | `hashicorp/vault:2.2.2` | Digest | `data` network only | File storage; initialised and unsealed by the one-shot `vault-init` service (ADR-0024) |
 | `axllent/mailpit:v1.34.1` | Digest | `integration` network (from integrations only) and `devtools`; web page on `127.0.0.1:8025` | **Development only.** Catches every email so nothing leaves the machine (ADR-0026). Runs as an unprivileged user with a read-only filesystem; keeps at most 200 messages in memory |
-| Smokescreen v1.0.1 (built from source on `golang:1-alpine`, runs on `alpine:3`) | Release tag + base digests | The only container with a route out | ADR-0009 |
+| Smokescreen v1.0.1 (with `golang.org/x/net` v0.64.0 for CVE-2026-97044; built from source on `golang:1-alpine`, runs on `alpine:3`) | Release tag + base digests | The only container with a route out | ADR-0009 |
