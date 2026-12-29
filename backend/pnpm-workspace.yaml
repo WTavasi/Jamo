@@ -11,9 +11,10 @@ allowBuilds:
 minimumReleaseAge: 10080
 engineStrict: true
 # Patched versions for advisories in dev and build tooling only (jest coverage -> glob,
-# minimatch; prisma config -> effect). None of them ship in the runtime image.
+# minimatch; prisma config -> effect; prisma CLI -> mysql2). None of them ship in the runtime image.
 # Remove each override once the packages that depend on it ship the fix themselves.
 overrides:
   'glob@>=9.0.0 <14.0.6': 14.0.7
   'minimatch@>=7.0.0 <11.0.8': 11.0.10
   'effect@>=3.0.0 <3.22.1': 3.22.1 # GHSA-7589-6fvf-x4pw; build-time only (prisma config)
+  'mysql2@<3.25.0': 3.25.0 # GHSA-f763-mv98-7rv9; prisma CLI only, Jamo never uses MySQL

@@ -14,6 +14,9 @@ RUN pnpm build && pnpm prune --prod --ignore-scripts
 
 FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb
 ENV NODE_ENV=production
+# CVE-2026-124747 (busybox wget): the base image does not ship the fix yet. The minimum versions
+# make the build fail if the fix is missing. Remove once the pinned base image includes it.
+RUN apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12'
 # No package managers in the runtime image.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg
