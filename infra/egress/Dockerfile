@@ -9,7 +9,7 @@ RUN go mod init jamo.local/egress-proxy \
     && go get github.com/stripe/smokescreen@v1.0.1 golang.org/x/net@v0.64.0 \
     && go build -o /go/bin/smokescreen github.com/stripe/smokescreen
 
-FROM alpine:3@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # CVE-2026-124747 (busybox wget): the base image does not ship the fix yet. The minimum versions
 # make the build fail if the fix is missing. Remove once the pinned base image includes it.
 RUN apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' 'ssl_client>=1.38.0-r12'
