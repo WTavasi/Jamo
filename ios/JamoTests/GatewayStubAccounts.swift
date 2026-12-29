@@ -19,6 +19,8 @@ extension GatewayStub {
             goalsRoute(path)
         } else if path == "/v1/fx" || path == "/v1/me/display-currency" {
             currencyRoute(path)
+        } else if path == "/v1/export" {
+            exportRoute()
         } else {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         }

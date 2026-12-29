@@ -272,6 +272,31 @@ expect(r.status === 204, 'a goal is removed');
 r = await call(stranger, 'GET', '/v1/goals', undefined, { token });
 expect(r.status === 401, 'goals need the device key as well as the token');
 
+console.log('Export my data (threat model phase-2-export-data)');
+// More than one export page (50), so paging is exercised against Postgres.
+const many = await Promise.all(
+  Array.from({ length: 60 }, (_, i) => call(device, 'POST', '/v1/transactions', { ...lunch, amountMinor: '1', category: 'income', description: `Export ${i}` }, { token })),
+);
+expect(many.every((m) => m.status === 201), 'sixty more transactions are recorded');
+r = await call(stranger, 'POST', '/v1/export', {}, { token });
+expect(r.status === 401, 'an export needs the device key as well as the token');
+r = await call(device, 'POST', '/v1/export', { userId: randomUUID() }, { token });
+expect(r.status === 400, 'an export cannot name a user');
+r = await call(device, 'POST', '/v1/export', {}, { token });
+const exported = r.body;
+expect(r.status === 200 && exported?.profile?.email === email && exported?.devices?.length === 1, 'the export has the profile and devices');
+expect(exported?.accounts?.some((a) => a.id === accountId) && exported?.goals?.length === 1, 'and the accounts and goals');
+const exportedIds = new Set(exported?.transactions?.map((t) => t.id));
+expect(exportedIds.size === exported?.transactions?.length && many.every((m) => exportedIds.has(m.body.transaction.id)), 'and every transaction exactly once, across pages');
+expect(!/argon2|secret|Hash|publicKey/i.test(JSON.stringify(exported)), 'and no keys, secrets or hashes');
+r = await call(otherDevice, 'POST', '/v1/export', {}, { token: otherToken });
+expect(r.status === 200 && r.body?.transactions?.length === 0 && r.body?.profile?.email !== email, "the second person's export has none of the first person's data");
+await call(device, 'POST', '/v1/export', {}, { token });
+r = await call(device, 'POST', '/v1/export', {}, { token });
+expect(r.status === 200, 'a third export the same day is allowed');
+r = await call(device, 'POST', '/v1/export', {}, { token });
+expect(r.status === 429 && r.body?.error?.code === 'rate_limited', 'a fourth is refused');
+
 r = await call(device, 'POST', '/v1/accounts/remove', { id: accountId }, { token });
 expect(r.status === 204, 'the owner removes an account');
 r = await call(device, 'GET', '/v1/accounts', undefined, { token });
@@ -319,6 +344,8 @@ const phoneEntry = r.body?.devices?.find((d) => d.current);
 expect(r.status === 200 && r.body?.devices?.length === 2 && phoneEntry?.coolingOffUntil !== null && Date.parse(phoneEntry?.coolingOffUntil) > Date.now() + 23 * 3600_000, 'the new device is in 24-hour cooling-off');
 r = await call(phone, 'POST', '/v1/recovery-codes', undefined, { token: phoneToken });
 expect(r.status === 403 && r.body?.error?.code === 'cooling_off', 'a device in cooling-off cannot get new recovery codes');
+r = await call(phone, 'POST', '/v1/export', {}, { token: phoneToken });
+expect(r.status === 403 && r.body?.error?.code === 'cooling_off', 'a device in cooling-off cannot export');
 r = await call(phone, 'POST', '/v1/devices/remove', { deviceId: firstDevice?.id }, { token: phoneToken });
 expect(r.status === 403 && r.body?.error?.code === 'cooling_off', 'a device in cooling-off cannot remove an older device');
 r = await call(device, 'POST', '/v1/devices/remove', { deviceId: randomUUID() }, { token });

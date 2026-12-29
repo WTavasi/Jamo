@@ -1,7 +1,7 @@
 import XCTest
 
 // ADR-0030: Phase 2 flows against the running stack (manual accounts, transactions, goals,
-// display currency, hide balances). The currency test needs rates: run infra/scripts/dev-fx-rates.sh first.
+// display currency, hide balances, export). The currency test needs rates: run infra/scripts/dev-fx-rates.sh first.
 // Same setup and helpers as LiveStackUITests; kept apart so each file stays readable.
 extension LiveStackUITests {
     /// Phase 2: a manual account is added, shows in the Accounts tab and in the Home total,
@@ -222,6 +222,30 @@ extension LiveStackUITests {
         XCTAssertTrue(eye.waitForExistence(timeout: 5))
         eye.tap()
         XCTAssertTrue(amount.waitForExistence(timeout: 5), "Shown again")
+    }
+
+    /// Phase 2: Profile → Privacy → Export my data builds the file and saves it through the system's
+    /// save sheet (ADR-0032). A new sign-up is still freshly confirmed, so no step-up is asked.
+    @MainActor
+    func testExportMyDataSavesAFile() async throws {
+        let app = SignedOut.launch()
+        _ = try await signUp(app)
+
+        app.buttons["Profile and Security Centre"].tap()
+        let privacy = app.buttons["profile-privacy"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: 5))
+        privacy.tap()
+        let export = app.buttons["export-start"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        keep(app, "Privacy")
+        export.tap()
+
+        // The save sheet's own button: "Save", or "Move" / "Export" on some iOS versions.
+        let save = app.buttons.matching(NSPredicate(format: "label IN {'Save', 'Export', 'Move'}")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 20), "The save sheet opens")
+        keep(app, "Saving the export")
+        save.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["export-saved"].waitForExistence(timeout: 10), "Saved")
     }
 
     /// From Home: Profile → Display currency → the code, back on Profile once saved, then Done.

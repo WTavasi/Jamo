@@ -88,7 +88,8 @@ final class GatewayStub: URLProtocol {
     /// Step-up and Security Centre routes. The session token picks the answer:
     /// `fresh-token` is a session the server accepts, anything else has ended.
     private func securityRoute(_ path: String) {
-        guard request.value(forHTTPHeaderField: "authorization") == "Bearer \(Self.freshToken)" else {
+        let token = request.value(forHTTPHeaderField: "authorization")
+        guard token == "Bearer \(Self.freshToken)" || (path == "/v1/step-up" && token == "Bearer \(Self.staleToken)") else {
             return respond(401, Data(#"{"error":{"code":"unauthenticated"}}"#.utf8))
         }
         switch path {

@@ -57,7 +57,16 @@ struct ProfileView: View {
                     .accessibilityIdentifier("profile-appearance")
                 }
                 Section {
-                    row("Privacy", systemImage: "hand.raised")
+                    NavigationLink {
+                        PrivacyView(session: session)
+                    } label: {
+                        Label("Privacy", systemImage: "hand.raised")
+                    }
+                    .accessibilityIdentifier("profile-privacy")
+                } footer: {
+                    Text("Export a copy of your data.")
+                }
+                Section {
                     row("Notifications", systemImage: "bell")
                     row("Help", systemImage: "questionmark.circle")
                 } footer: {
