@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Inject, Post, Req } from '@ne
 import type { Request } from 'express';
 import type { z } from 'zod';
 import * as contract from '../../common/contracts/auth';
+import type { ExportedIdentity } from '../../common/contracts/export';
 import { AppError } from '../../common/errors/app-error';
 import { serviceClaims, ServiceCall } from '../../security/policy/service-call.decorator';
 import { AuthService } from './auth.service';
@@ -179,6 +180,14 @@ export class AuthController {
   @ServiceCall('gateway', 'recovery-codes.regenerate')
   recoveryCodes(@Req() req: Request, @Headers('x-session-token') token: unknown): Promise<contract.RecoveryCodes> {
     return this.auth.newRecoveryCodes(userId(req), sessionToken(token));
+  }
+
+  /** §6.2 for exports, then what identity holds about the user (threat model phase-2-export-data). */
+  @Post('export')
+  @HttpCode(200)
+  @ServiceCall('gateway', 'export.authorise')
+  authoriseExport(@Req() req: Request, @Headers('x-session-token') token: unknown): Promise<ExportedIdentity> {
+    return this.auth.authoriseExport(userId(req), sessionToken(token));
   }
 
   @Get('me')

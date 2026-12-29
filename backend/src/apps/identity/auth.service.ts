@@ -17,6 +17,7 @@ import type {
   SignupStarted,
   TotpSetup,
 } from '../../common/contracts/auth';
+import type { ExportedIdentity } from '../../common/contracts/export';
 import type { PrismaClient, TransactionClient } from '../../common/db/prisma';
 import { AppError } from '../../common/errors/app-error';
 import { type Redis, redisCall } from '../../common/redis/redis';
@@ -61,6 +62,9 @@ const MAX_STEP_UP_FAILURES = 5;
 const RECOVERY_TTL_S = 30 * 60;
 const MAX_RECOVERY_STARTS = 3;
 const RECOVERY_STARTS_WINDOW_S = 24 * 60 * 60;
+// DESIGN.md §6.2 and §9.4.
+const MAX_EXPORTS = 3;
+const EXPORTS_WINDOW_S = 24 * 60 * 60;
 // ADR-0028.
 const APPROVAL_TTL_S = 10 * 60;
 
@@ -103,6 +107,7 @@ const approvalKey = (userId: string) => `identity:recovery-approval:${userId}`;
 const recoveryStartsKey = (emailLookup: string) => `identity:recovery-starts:${emailLookup}`;
 const failuresKey = (emailLookup: string) => `identity:sign-in-failures:${emailLookup}`;
 const stepUpFailuresKey = (tokenHash: string) => `identity:step-up-failures:${tokenHash}`;
+const exportsKey = (userId: string) => `identity:exports:${userId}`;
 const field = (table: string, column: string, ownerId: string) => ({ table, column, ownerId });
 /** A conditional update that records `step` only if it is newer than the last used one. */
 const unusedStep = (userId: string, step: number) => ({
@@ -705,6 +710,53 @@ export class AuthService {
     await this.mail.send({ template: 'recovery-codes-changed', ...(await this.owner(userId)) });
     await this.audit.record('recovery_codes.regenerated', 'success', userId);
     return { recoveryCodes };
+  }
+
+  /**
+   * §6.2: an export needs a fresh session on a settled device, at most 3 a day. Counted before
+   * the check, so simultaneous requests cannot share the last one. Returns what identity holds
+   * about the user, field by field: never a secret or its hash.
+   */
+  async authoriseExport(userId: string, token: string): Promise<ExportedIdentity> {
+    const session = await this.currentSession(userId, token);
+    this.requireFresh(session);
+    this.requireSettled(session);
+    const user = await this.db.user.findUnique({ where: { id: userId } });
+    if (user?.status !== 'active') throw new AppError('unauthenticated', 'user_not_active');
+
+    const exports = await redisCall(async () => {
+      const count = await this.redis.incr(exportsKey(userId));
+      await this.redis.expire(exportsKey(userId), EXPORTS_WINDOW_S, 'NX');
+      return count;
+    });
+    if (exports > MAX_EXPORTS) {
+      await this.audit.record('data.exported', 'denied', userId);
+      throw new AppError('rate_limited', 'export_daily_limit');
+    }
+
+    const devices = await this.db.device.findMany({ where: { userId, revokedAt: null }, orderBy: { createdAt: 'asc' } });
+    const result: ExportedIdentity = {
+      exportedAt: new Date().toISOString(),
+      profile: {
+        email: await decryptField(JSON.parse(user.email) as never, field('users', 'email', userId)),
+        preferredName: await decryptField(JSON.parse(user.preferredName) as never, field('users', 'preferred_name', userId)),
+        country: user.country,
+        locale: user.locale,
+        displayCurrency: user.displayCurrency,
+        memberSince: user.createdAt.toISOString(),
+      },
+      devices: await Promise.all(
+        devices.map(async (device) => ({
+          name: await decryptField(JSON.parse(device.name) as never, field('devices', 'name', userId)),
+          addedAt: device.createdAt.toISOString(),
+          lastSeenAt: device.lastSeenAt.toISOString(),
+          lastCountry: device.lastCountry,
+        })),
+      ),
+    };
+    // ADR-0011: recorded before the data is returned; if it cannot be, the export fails.
+    await this.audit.record('data.exported', 'success', userId);
+    return result;
   }
 
   async profile(userId: string): Promise<Profile> {

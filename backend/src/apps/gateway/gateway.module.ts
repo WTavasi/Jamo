@@ -3,6 +3,7 @@ import { HealthModule } from '../../common/health/health.controller';
 import { InternalClient } from '../../common/internal-http/internal-client';
 import { createRedis, type Redis } from '../../common/redis/redis';
 import { AccountsController, PORTFOLIO_CLIENT } from './accounts.controller';
+import { ExportController } from './export.controller';
 import { FxController } from './fx.controller';
 import { GoalsController } from './goals.controller';
 import { TransactionsController } from './transactions.controller';
@@ -37,7 +38,7 @@ class EdgeConnection implements OnModuleInit, OnApplicationShutdown {
  */
 @Module({
   imports: [HealthModule],
-  controllers: [AuthController, AccountsController, TransactionsController, GoalsController, FxController],
+  controllers: [AuthController, AccountsController, TransactionsController, GoalsController, FxController, ExportController],
   providers: [
     {
       provide: EDGE_REDIS,
